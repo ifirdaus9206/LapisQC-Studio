@@ -1,0 +1,234 @@
+{
+  "entities": {
+    "Project": {
+      "title": "Project",
+      "description": "An app/web QC audit and 36-second TikTok campaign project owned by a verified user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "appName": { "type": "string", "maxLength": 120 },
+        "targetUrl": { "type": "string", "maxLength": 500 },
+        "targetDomain": { "type": "string", "maxLength": 200 },
+        "brandTagline": { "type": "string", "maxLength": 200 },
+        "languageMode": { "type": "string", "enum": ["bm", "en", "both"] },
+        "selectedStyle": { "type": "string", "enum": ["cinematic", "comic", "photorealistic", "stylized3d"] },
+        "aspectRatio": { "type": "string", "enum": ["9:16", "16:9"] },
+        "videoQuality": { "type": "string", "enum": ["360p", "720p"] },
+        "viralCategory": { "type": "string", "maxLength": 80 },
+        "selectedIdeaSummary": { "type": "string", "maxLength": 1000 },
+        "screenshotCount": { "type": "integer" },
+        "hasLogo": { "type": "boolean" },
+        "gateQcApproved": { "type": "boolean" },
+        "gateImagesApproved": { "type": "boolean" },
+        "playTestTargetTesters": { "type": "integer" },
+        "playTestStartDate": { "type": "string", "maxLength": 40 },
+        "androidPackageName": { "type": "string", "maxLength": 160 },
+        "playTestGroupUrl": { "type": "string", "maxLength": 400 },
+        "socialPlatform": { "type": "string", "maxLength": 60 },
+        "targetVideoDurationSeconds": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "appName",
+        "targetUrl",
+        "targetDomain",
+        "languageMode",
+        "selectedStyle",
+        "aspectRatio",
+        "videoQuality",
+        "gateQcApproved",
+        "gateImagesApproved",
+        "playTestTargetTesters",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QcItem": {
+      "title": "QcItem",
+      "description": "A single layered QC, UI beauty, functional, or Play Store readiness finding.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "layer": { "type": "string", "enum": ["ux_beauty", "functional", "performance", "security", "content", "playstore"] },
+        "agentName": { "type": "string", "maxLength": 120 },
+        "severity": { "type": "string", "enum": ["critical", "visual_issue", "medium", "suggestion"] },
+        "titleBm": { "type": "string", "maxLength": 240 },
+        "titleEn": { "type": "string", "maxLength": 240 },
+        "findingBm": { "type": "string", "maxLength": 1200 },
+        "findingEn": { "type": "string", "maxLength": 1200 },
+        "fixStepsBm": { "type": "string", "maxLength": 1200 },
+        "fixStepsEn": { "type": "string", "maxLength": 1200 },
+        "evidence": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["open", "in_progress", "fixed"] },
+        "fixNote": { "type": "string", "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "projectId",
+        "layer",
+        "agentName",
+        "severity",
+        "titleBm",
+        "titleEn",
+        "findingBm",
+        "findingEn",
+        "fixStepsBm",
+        "fixStepsEn",
+        "evidence",
+        "status",
+        "fixNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StoryPanel": {
+      "title": "StoryPanel",
+      "description": "One of the four 9-second panels forming the 36-second viral TikTok campaign.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "panelNumber": { "type": "integer" },
+        "timeRange": { "type": "string", "maxLength": 20 },
+        "role": { "type": "string", "enum": ["viral_hook", "viral_cliffhanger", "app_promo_trust_proof", "viral_ending_cta"] },
+        "styleOverride": { "type": "string", "maxLength": 40 },
+        "captionBm": { "type": "string", "maxLength": 600 },
+        "captionEn": { "type": "string", "maxLength": 600 },
+        "voiceoverBm": { "type": "string", "maxLength": 800 },
+        "voiceoverEn": { "type": "string", "maxLength": 800 },
+        "onScreenTextBm": { "type": "string", "maxLength": 300 },
+        "onScreenTextEn": { "type": "string", "maxLength": 300 },
+        "imagePrompt": { "type": "string", "maxLength": 1500 },
+        "imagePromptBm": { "type": "string", "maxLength": 1500 },
+        "videoMotionPrompt": { "type": "string", "maxLength": 1200 },
+        "videoMotionPromptBm": { "type": "string", "maxLength": 1200 },
+        "durationSeconds": { "type": "integer" },
+        "hasGeneratedImage": { "type": "boolean" },
+        "hasGeneratedVideo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "projectId",
+        "panelNumber",
+        "timeRange",
+        "role",
+        "captionBm",
+        "captionEn",
+        "voiceoverBm",
+        "voiceoverEn",
+        "onScreenTextBm",
+        "onScreenTextEn",
+        "imagePrompt",
+        "videoMotionPrompt",
+        "durationSeconds",
+        "hasGeneratedImage",
+        "hasGeneratedVideo",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlayTestDay": {
+      "title": "PlayTestDay",
+      "description": "One daily record (Day 1 to Day 14) of Google Play Store closed testing progress with 12+ testers.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dayNumber": { "type": "integer" },
+        "activeTesterCount": { "type": "integer" },
+        "testerNames": { "type": "array" },
+        "feedbackSummary": { "type": "string", "maxLength": 1000 },
+        "bugReported": { "type": "boolean" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "projectId",
+        "dayNumber",
+        "activeTesterCount",
+        "testerNames",
+        "feedbackSummary",
+        "bugReported",
+        "completed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TesterFeedback": {
+      "title": "TesterFeedback",
+      "description": "An individual Google Play closed testing tester feedback entry with AI sentiment score and themes.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "testerName": { "type": "string", "maxLength": 80 },
+        "dayNumber": { "type": "integer" },
+        "category": { "type": "string", "enum": ["bug", "ux", "performance", "feature", "praise"] },
+        "deviceInfo": { "type": "string", "maxLength": 100 },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string", "maxLength": 1200 },
+        "sentiment": { "type": "string", "enum": ["positive", "neutral", "negative"] },
+        "sentimentScore": { "type": "integer" },
+        "themes": { "type": "array" },
+        "aiSummaryBm": { "type": "string", "maxLength": 400 },
+        "aiSummaryEn": { "type": "string", "maxLength": 400 },
+        "actionItemBm": { "type": "string", "maxLength": 400 },
+        "actionItemEn": { "type": "string", "maxLength": 400 },
+        "resolved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "projectId",
+        "testerName",
+        "dayNumber",
+        "category",
+        "deviceInfo",
+        "rating",
+        "comment",
+        "sentiment",
+        "sentimentScore",
+        "themes",
+        "aiSummaryBm",
+        "aiSummaryEn",
+        "actionItemBm",
+        "actionItemEn",
+        "resolved",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "User-owned audit and 36-second TikTok campaign projects."
+    },
+    "/projects/{projectId}/qcItems/{itemId}": {
+      "schema": { "$ref": "#/entities/QcItem" },
+      "description": "Layered QC, UI beauty, functional, and Play Store findings for a project."
+    },
+    "/projects/{projectId}/storyPanels/{panelId}": {
+      "schema": { "$ref": "#/entities/StoryPanel" },
+      "description": "Four story/promo panels forming the social media video campaign for a project."
+    },
+    "/projects/{projectId}/playTestDays/{dayId}": {
+      "schema": { "$ref": "#/entities/PlayTestDay" },
+      "description": "Daily Google Play Store closed testing log (Days 1–14, 12+ testers)."
+    },
+    "/projects/{projectId}/testerFeedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/TesterFeedback" },
+      "description": "Individual Google Play closed testing tester feedback logs with AI sentiment analysis."
+    }
+  }
+}

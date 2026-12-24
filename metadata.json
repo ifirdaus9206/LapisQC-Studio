@@ -1,0 +1,6 @@
+{
+  "name": "LapisQC Studio",
+  "description": "Dwibahasa BM & EN layered app/web QC audit studio, Google Play Store closed testing tracker, and 4-panel viral TikTok 36s image-to-video campaign builder.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

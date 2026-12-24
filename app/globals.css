@@ -1,0 +1,104 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --font-plus-jakarta-sans: 'Plus Jakarta Sans';
+  --font-dm-sans: 'DM Sans';
+  --font-jetbrains-mono: 'JetBrains Mono';
+  --background: #F4F6FB;
+  --surface: #FFFFFF;
+  --surface-muted: #F8FAFC;
+  --border-subtle: #E2E8F0;
+  --primary: #4F46E5;
+  --primary-hover: #4338CA;
+  --accent: #2563EB;
+}
+
+.dark {
+  --background: #090E1A;
+  --surface: #111827;
+  --surface-muted: #0D1424;
+  --border-subtle: #1F2937;
+  --primary: #6366F1;
+  --primary-hover: #4F46E5;
+  --accent: #3B82F6;
+}
+
+@theme inline {
+  --font-display: var(--font-plus-jakarta-sans), system-ui, sans-serif;
+  --font-sans: var(--font-dm-sans), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-dm-sans), system-ui, sans-serif;
+    background-color: var(--background);
+  }
+
+  .dark body {
+    letter-spacing: 0.005em;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-plus-jakarta-sans), system-ui, sans-serif;
+    text-wrap: balance;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.bento-card {
+  border-radius: 1rem;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--surface);
+  transition:
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bento-card:hover {
+  border-color: rgba(79, 70, 229, 0.24);
+  box-shadow: 0 8px 24px -14px rgba(15, 23, 42, 0.12);
+}
+
+.dark .bento-card:hover {
+  border-color: rgba(99, 102, 241, 0.32);
+  box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.55);
+}
+
+.bento-hero-tint {
+  background-image: radial-gradient(
+    115% 115% at 0% 0%,
+    rgba(79, 70, 229, 0.075) 0%,
+    rgba(37, 99, 235, 0.03) 42%,
+    rgba(255, 255, 255, 0) 78%
+  );
+}
+
+.dark .bento-hero-tint {
+  background-image: radial-gradient(
+    115% 115% at 0% 0%,
+    rgba(99, 102, 241, 0.16) 0%,
+    rgba(37, 99, 235, 0.06) 44%,
+    rgba(17, 24, 39, 0) 80%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

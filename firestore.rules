@@ -1,0 +1,373 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwnerData(data) {
+      return isSignedIn() && data.ownerId == request.auth.uid;
+    }
+
+    function isProjectOwner(projectId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/projects/$(projectId))
+        && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidQcSummary(s) {
+      return s is map
+        && s.keys().hasOnly(['criticalOpen', 'visualOpen', 'playStoreOpen', 'mediumOpen', 'fixedCount', 'totalCount'])
+        && s.criticalOpen is int && s.criticalOpen >= 0 && s.criticalOpen <= 500
+        && s.visualOpen is int && s.visualOpen >= 0 && s.visualOpen <= 500
+        && s.playStoreOpen is int && s.playStoreOpen >= 0 && s.playStoreOpen <= 500
+        && s.mediumOpen is int && s.mediumOpen >= 0 && s.mediumOpen <= 500
+        && s.fixedCount is int && s.fixedCount >= 0 && s.fixedCount <= 500
+        && s.totalCount is int && s.totalCount >= 0 && s.totalCount <= 500;
+    }
+
+    function isValidTiktokPack(t) {
+      return t is map
+        && t.keys().hasOnly(['captionBm', 'captionEn', 'hashtags', 'pinnedCommentBm', 'pinnedCommentEn', 'bioLineBm', 'bioLineEn'])
+        && t.captionBm is string && t.captionBm.size() <= 1000
+        && t.captionEn is string && t.captionEn.size() <= 1000
+        && t.hashtags is string && t.hashtags.size() <= 400
+        && t.pinnedCommentBm is string && t.pinnedCommentBm.size() <= 500
+        && t.pinnedCommentEn is string && t.pinnedCommentEn.size() <= 500
+        && t.bioLineBm is string && t.bioLineBm.size() <= 200
+        && t.bioLineEn is string && t.bioLineEn.size() <= 200;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'ownerId', 'appName', 'targetUrl', 'targetDomain', 'languageMode',
+          'selectedStyle', 'aspectRatio', 'videoQuality', 'gateQcApproved',
+          'gateImagesApproved', 'playTestTargetTesters', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'appName', 'targetUrl', 'targetDomain', 'brandTagline',
+          'languageMode', 'selectedStyle', 'aspectRatio', 'videoQuality',
+          'viralCategory', 'selectedIdeaSummary', 'screenshotCount', 'hasLogo',
+          'gateQcApproved', 'gateImagesApproved', 'playTestTargetTesters',
+          'playTestStartDate', 'androidPackageName', 'playTestGroupUrl',
+          'socialPlatform', 'targetVideoDurationSeconds',
+          'qcSummary', 'tiktokPack', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.appName is string && data.appName.size() <= 120
+        && data.targetUrl is string && data.targetUrl.size() <= 500
+        && data.targetDomain is string && data.targetDomain.size() <= 200
+        && isOptionalString(data, 'brandTagline', 200)
+        && data.languageMode in ['bm', 'en', 'both']
+        && data.selectedStyle in ['cinematic', 'comic', 'photorealistic', 'stylized3d']
+        && data.aspectRatio in ['9:16', '16:9']
+        && data.videoQuality in ['360p', '720p']
+        && isOptionalString(data, 'viralCategory', 80)
+        && isOptionalString(data, 'selectedIdeaSummary', 1000)
+        && (!('screenshotCount' in data) || (data.screenshotCount is int && data.screenshotCount >= 0 && data.screenshotCount <= 10))
+        && (!('hasLogo' in data) || data.hasLogo is bool)
+        && data.gateQcApproved is bool
+        && data.gateImagesApproved is bool
+        && data.playTestTargetTesters is int && data.playTestTargetTesters >= 12 && data.playTestTargetTesters <= 100
+        && isOptionalString(data, 'playTestStartDate', 40)
+        && isOptionalString(data, 'androidPackageName', 160)
+        && isOptionalString(data, 'playTestGroupUrl', 400)
+        && isOptionalString(data, 'socialPlatform', 60)
+        && (!('targetVideoDurationSeconds' in data) || (data.targetVideoDurationSeconds is int && data.targetVideoDurationSeconds >= 8 && data.targetVideoDurationSeconds <= 300))
+        && (!('qcSummary' in data) || isValidQcSummary(data.qcSummary))
+        && (!('tiktokPack' in data) || isValidTiktokPack(data.tiktokPack))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQcItem(data, projectId) {
+      return data.keys().hasAll([
+          'ownerId', 'projectId', 'layer', 'agentName', 'severity',
+          'titleBm', 'titleEn', 'findingBm', 'findingEn',
+          'fixStepsBm', 'fixStepsEn', 'evidence', 'status', 'fixNote',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'projectId', 'layer', 'agentName', 'severity',
+          'titleBm', 'titleEn', 'findingBm', 'findingEn',
+          'fixStepsBm', 'fixStepsEn', 'evidence', 'status', 'fixNote',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.projectId is string && data.projectId == projectId && isValidId(data.projectId)
+        && data.layer in ['ux_beauty', 'functional', 'performance', 'security', 'content', 'playstore']
+        && data.agentName is string && data.agentName.size() <= 120
+        && data.severity in ['critical', 'visual_issue', 'medium', 'suggestion']
+        && data.titleBm is string && data.titleBm.size() <= 240
+        && data.titleEn is string && data.titleEn.size() <= 240
+        && data.findingBm is string && data.findingBm.size() <= 1200
+        && data.findingEn is string && data.findingEn.size() <= 1200
+        && data.fixStepsBm is string && data.fixStepsBm.size() <= 1200
+        && data.fixStepsEn is string && data.fixStepsEn.size() <= 1200
+        && data.evidence is string && data.evidence.size() <= 600
+        && data.status in ['open', 'in_progress', 'fixed']
+        && data.fixNote is string && data.fixNote.size() <= 800
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHowToSteps(steps) {
+      return steps is list && steps.size() <= 5
+        && (steps.size() == 0 || (steps[0] is map && steps[0].keys().hasOnly(['titleBm', 'titleEn', 'actionBm', 'actionEn', 'onScreenText'])));
+    }
+
+    function isValidStoryPanel(data, projectId) {
+      return data.keys().hasAll([
+          'ownerId', 'projectId', 'panelNumber', 'timeRange', 'role',
+          'captionBm', 'captionEn', 'voiceoverBm', 'voiceoverEn',
+          'onScreenTextBm', 'onScreenTextEn', 'imagePrompt', 'videoMotionPrompt',
+          'durationSeconds', 'hasGeneratedImage', 'hasGeneratedVideo',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'projectId', 'panelNumber', 'timeRange', 'role', 'styleOverride',
+          'captionBm', 'captionEn', 'voiceoverBm', 'voiceoverEn',
+          'onScreenTextBm', 'onScreenTextEn', 'howToSteps', 'imagePrompt', 'imagePromptBm',
+          'videoMotionPrompt', 'videoMotionPromptBm',
+          'durationSeconds', 'hasGeneratedImage', 'hasGeneratedVideo',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.projectId is string && data.projectId == projectId && isValidId(data.projectId)
+        && data.panelNumber is int && data.panelNumber >= 1 && data.panelNumber <= 4
+        && data.timeRange is string && data.timeRange.size() <= 20
+        && data.role in ['viral_hook', 'viral_cliffhanger', 'app_promo_trust_proof', 'viral_ending_cta']
+        && isOptionalString(data, 'styleOverride', 40)
+        && data.captionBm is string && data.captionBm.size() <= 600
+        && data.captionEn is string && data.captionEn.size() <= 600
+        && data.voiceoverBm is string && data.voiceoverBm.size() <= 800
+        && data.voiceoverEn is string && data.voiceoverEn.size() <= 800
+        && data.onScreenTextBm is string && data.onScreenTextBm.size() <= 300
+        && data.onScreenTextEn is string && data.onScreenTextEn.size() <= 300
+        && (!('howToSteps' in data) || isValidHowToSteps(data.howToSteps))
+        && data.imagePrompt is string && data.imagePrompt.size() <= 1500
+        && isOptionalString(data, 'imagePromptBm', 1500)
+        && data.videoMotionPrompt is string && data.videoMotionPrompt.size() <= 1200
+        && isOptionalString(data, 'videoMotionPromptBm', 1200)
+        && data.durationSeconds is int && data.durationSeconds >= 2 && data.durationSeconds <= 120
+        && data.hasGeneratedImage is bool
+        && data.hasGeneratedVideo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlayTestDay(data, projectId) {
+      return data.keys().hasAll([
+          'ownerId', 'projectId', 'dayNumber', 'activeTesterCount',
+          'testerNames', 'feedbackSummary', 'bugReported', 'completed',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'projectId', 'dayNumber', 'activeTesterCount',
+          'testerNames', 'feedbackSummary', 'bugReported', 'completed',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.projectId is string && data.projectId == projectId && isValidId(data.projectId)
+        && data.dayNumber is int && data.dayNumber >= 1 && data.dayNumber <= 14
+        && data.activeTesterCount is int && data.activeTesterCount >= 0 && data.activeTesterCount <= 100
+        && data.testerNames is list && data.testerNames.size() <= 30
+        && (data.testerNames.size() == 0 || data.testerNames[0] is string)
+        && data.feedbackSummary is string && data.feedbackSummary.size() <= 1000
+        && data.bugReported is bool
+        && data.completed is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTesterFeedback(data, projectId) {
+      return data.keys().hasAll([
+          'ownerId', 'projectId', 'testerName', 'dayNumber', 'category',
+          'deviceInfo', 'rating', 'comment', 'sentiment', 'sentimentScore',
+          'themes', 'aiSummaryBm', 'aiSummaryEn', 'actionItemBm',
+          'actionItemEn', 'resolved', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'projectId', 'testerName', 'dayNumber', 'category',
+          'deviceInfo', 'rating', 'comment', 'sentiment', 'sentimentScore',
+          'themes', 'aiSummaryBm', 'aiSummaryEn', 'actionItemBm',
+          'actionItemEn', 'resolved', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.projectId is string && data.projectId == projectId && isValidId(data.projectId)
+        && data.testerName is string && data.testerName.size() > 0 && data.testerName.size() <= 80
+        && data.dayNumber is int && data.dayNumber >= 1 && data.dayNumber <= 14
+        && data.category in ['bug', 'ux', 'performance', 'feature', 'praise']
+        && data.deviceInfo is string && data.deviceInfo.size() <= 100
+        && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && data.comment is string && data.comment.size() > 0 && data.comment.size() <= 1200
+        && data.sentiment in ['positive', 'neutral', 'negative']
+        && data.sentimentScore is int && data.sentimentScore >= 0 && data.sentimentScore <= 100
+        && data.themes is list && data.themes.size() <= 6
+        && (data.themes.size() == 0 || (data.themes[0] is string && data.themes[0].size() <= 40))
+        && data.aiSummaryBm is string && data.aiSummaryBm.size() <= 400
+        && data.aiSummaryEn is string && data.aiSummaryEn.size() <= 400
+        && data.actionItemBm is string && data.actionItemBm.size() <= 400
+        && data.actionItemEn is string && data.actionItemEn.size() <= 400
+        && data.resolved is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && isOwnerData(existing());
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(projectId)
+        && isOwnerData(existing())
+        && isValidProject(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'appName', 'targetUrl', 'targetDomain', 'brandTagline',
+          'languageMode', 'selectedStyle', 'aspectRatio', 'videoQuality',
+          'viralCategory', 'selectedIdeaSummary', 'screenshotCount', 'hasLogo',
+          'gateQcApproved', 'gateImagesApproved', 'playTestTargetTesters',
+          'playTestStartDate', 'androidPackageName', 'playTestGroupUrl',
+          'socialPlatform', 'targetVideoDurationSeconds',
+          'qcSummary', 'tiktokPack', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(projectId) && isOwnerData(existing());
+
+      match /qcItems/{itemId} {
+        allow get: if isValidId(projectId) && isValidId(itemId) && isOwnerData(existing()) && isProjectOwner(projectId);
+        allow list: if isProjectOwner(projectId);
+        allow create: if isVerifiedUser()
+          && isValidId(projectId) && isValidId(itemId)
+          && isValidQcItem(incoming(), projectId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isProjectOwner(projectId);
+        allow update: if isVerifiedUser()
+          && isValidId(projectId) && isValidId(itemId)
+          && isOwnerData(existing())
+          && isValidQcItem(incoming(), projectId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().projectId == existing().projectId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'fixNote', 'titleBm', 'titleEn', 'findingBm', 'findingEn',
+            'fixStepsBm', 'fixStepsEn', 'severity', 'updatedAt'
+          ])
+          && isProjectOwner(projectId);
+        allow delete: if isVerifiedUser() && isValidId(projectId) && isValidId(itemId) && isOwnerData(existing()) && isProjectOwner(projectId);
+      }
+
+      match /storyPanels/{panelId} {
+        allow get: if isValidId(projectId) && isValidId(panelId) && isOwnerData(existing()) && isProjectOwner(projectId);
+        allow list: if isProjectOwner(projectId);
+        allow create: if isVerifiedUser()
+          && isValidId(projectId) && isValidId(panelId)
+          && isValidStoryPanel(incoming(), projectId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isProjectOwner(projectId);
+        allow update: if isVerifiedUser()
+          && isValidId(projectId) && isValidId(panelId)
+          && isOwnerData(existing())
+          && isValidStoryPanel(incoming(), projectId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().projectId == existing().projectId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'styleOverride', 'timeRange', 'captionBm', 'captionEn', 'voiceoverBm', 'voiceoverEn',
+            'onScreenTextBm', 'onScreenTextEn', 'howToSteps', 'imagePrompt', 'imagePromptBm',
+            'videoMotionPrompt', 'videoMotionPromptBm', 'durationSeconds', 'hasGeneratedImage',
+            'hasGeneratedVideo', 'updatedAt'
+          ])
+          && isProjectOwner(projectId);
+        allow delete: if isVerifiedUser() && isValidId(projectId) && isValidId(panelId) && isOwnerData(existing()) && isProjectOwner(projectId);
+      }
+
+      match /playTestDays/{dayId} {
+        allow get: if isValidId(projectId) && isValidId(dayId) && isOwnerData(existing()) && isProjectOwner(projectId);
+        allow list: if isProjectOwner(projectId);
+        allow create: if isVerifiedUser()
+          && isValidId(projectId) && isValidId(dayId)
+          && isValidPlayTestDay(incoming(), projectId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isProjectOwner(projectId);
+        allow update: if isVerifiedUser()
+          && isValidId(projectId) && isValidId(dayId)
+          && isOwnerData(existing())
+          && isValidPlayTestDay(incoming(), projectId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().projectId == existing().projectId
+          && incoming().dayNumber == existing().dayNumber
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'activeTesterCount', 'testerNames', 'feedbackSummary',
+            'bugReported', 'completed', 'updatedAt'
+          ])
+          && isProjectOwner(projectId);
+        allow delete: if isVerifiedUser() && isValidId(projectId) && isValidId(dayId) && isOwnerData(existing()) && isProjectOwner(projectId);
+      }
+
+      match /testerFeedback/{feedbackId} {
+        allow get: if isValidId(projectId) && isValidId(feedbackId) && isOwnerData(existing()) && isProjectOwner(projectId);
+        allow list: if isProjectOwner(projectId);
+        allow create: if isVerifiedUser()
+          && isValidId(projectId) && isValidId(feedbackId)
+          && isValidTesterFeedback(incoming(), projectId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isProjectOwner(projectId);
+        allow update: if isVerifiedUser()
+          && isValidId(projectId) && isValidId(feedbackId)
+          && isOwnerData(existing())
+          && isValidTesterFeedback(incoming(), projectId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().projectId == existing().projectId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'category', 'rating', 'comment', 'sentiment', 'sentimentScore',
+            'themes', 'aiSummaryBm', 'aiSummaryEn', 'actionItemBm',
+            'actionItemEn', 'resolved', 'updatedAt'
+          ])
+          && isProjectOwner(projectId);
+        allow delete: if isVerifiedUser() && isValidId(projectId) && isValidId(feedbackId) && isOwnerData(existing()) && isProjectOwner(projectId);
+      }
+    }
+  }
+}
