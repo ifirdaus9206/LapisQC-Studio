@@ -48,6 +48,7 @@ import { fileToCompressedImage } from '@/lib/mediaClient';
 import { exportQcAuditPdf } from '@/lib/pdfReport';
 import { TestingProtocolPanel } from './TestingProtocolPanel';
 import { QcCodeFixPanel } from './QcCodeFixPanel';
+import { AutoFixAgentPanel } from './AutoFixAgentPanel';
 
 export interface ManualQcIssueInput {
   layer: QcLayerId;
@@ -1506,6 +1507,14 @@ export function AuditQcView({
           </button>
         </div>
       </section>
+
+      {/* Paparan Khas: Auto-Baiki Ejen Ke GitHub (Peringkat 1 Semak -> Peringkat 2 Lihat Diff -> Peringkat 3 Hantar) */}
+      <AutoFixAgentPanel
+        project={project}
+        qcItems={qcItems}
+        lang={lang}
+        onRerunAudit={() => onRunAudit('all')}
+      />
     </div>
   );
 }
