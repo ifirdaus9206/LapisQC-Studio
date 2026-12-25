@@ -427,6 +427,11 @@ AUTOMATED 6-LAYER TESTING AGENT PROTOCOL:
 5. content — Agent 5 (Kandungan & Kesesuaian Umur 12–50): Audit SEO/OG metadata, clarity of onboarding value proposition, bilingual readiness (BM/EN), and readability across ages 12–50.
 6. playstore — Agent 6 (Google Play Store & Ujian Tertutup): Verify Play Store compliance (Privacy Policy URL, in-app account/data deletion path, Data Safety declarations, crash-free core flows, and Google's official 12-tester × 14-consecutive-day closed testing readiness).
 
+STRICT ZERO-FALSE-POSITIVE RULE:
+- ONLY report REAL, verifiable defects directly observed in the live probe or screenshots.
+- NEVER invent hypothetical, nitpicky, cosmetic, or already-fixed issues just to populate "items".
+- If HTTP is 200, HTTPS is active, missingSecurityHeaders is empty, mixedContentCount is 0, renderBlockingScripts is 0, viewport & manifest are present, and no broken UI is visible, return "items": [] (0 issues) and mark all protocolStages as "pass" with failedChecks: 0!
+
 IMPORTANT: Return ONLY valid JSON matching this exact structure:
 {
   "detectedAppName": "short name <= 60 chars",
@@ -515,9 +520,8 @@ IMPORTANT: Return ONLY valid JSON matching this exact structure:
       })
       .filter((item) => item.findingBm || item.findingEn);
 
-    if (sanitizedItems.length === 0) {
-      throw new Error('The audit agents did not return structured QC findings. Please retry.');
-    }
+    // 0 items is a valid 100% PASS when the app has no real verified defects!
+    const isCleanPass = sanitizedItems.length === 0;
 
     // Build complete 6-stage protocol matrix combining AI stages + sanitized item counts
     const rawStages = Array.isArray(parsed.protocolStages) ? parsed.protocolStages : [];
@@ -528,17 +532,21 @@ IMPORTANT: Return ONLY valid JSON matching this exact structure:
       const hasVisualOrMed = layerItems.some(
         (i) => i.severity === 'visual_issue' || i.severity === 'medium'
       );
-      const inferredStatus: 'pass' | 'warn' | 'fail' = hasCritical
-        ? 'fail'
-        : hasVisualOrMed
-          ? 'warn'
-          : 'pass';
-      const status: 'pass' | 'warn' | 'fail' =
-        found?.status === 'pass' || found?.status === 'warn' || found?.status === 'fail'
+      const inferredStatus: 'pass' | 'warn' | 'fail' = isCleanPass
+        ? 'pass'
+        : hasCritical
+          ? 'fail'
+          : hasVisualOrMed
+            ? 'warn'
+            : 'pass';
+      const status: 'pass' | 'warn' | 'fail' = isCleanPass
+        ? 'pass'
+        : found?.status === 'pass' || found?.status === 'warn' || found?.status === 'fail'
           ? found.status
           : inferredStatus;
-      const failedChecks =
-        typeof found?.failedChecks === 'number' && found.failedChecks >= 0
+      const failedChecks = isCleanPass
+        ? 0
+        : typeof found?.failedChecks === 'number' && found.failedChecks >= 0
           ? Math.min(20, Math.round(found.failedChecks))
           : layerItems.length;
       const checksRun =
