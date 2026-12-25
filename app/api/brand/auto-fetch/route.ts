@@ -163,17 +163,73 @@ export async function POST(req: Request) {
       }
     }
 
-    // 1b. Tangkap layar langsung skrin mudah alih aplikasi untuk Imej 3 (Promosi & Cara Guna App)
-    const liveShotUrl = `https://image.thum.io/get/width/430/crop/844/noanimate/${fullUrl}`;
-    const shotFetched = await fetchImageAsBase64(liveShotUrl);
-    const appScreenshot = shotFetched
-      ? {
-          id: `auto_shot_${Date.now()}`,
-          ...shotFetched,
-          name: `${hostname}-mobile-preview.png`,
-          sourceUrl: liveShotUrl,
-        }
-      : null;
+    // 1b. Auto-tangkap sehingga 6 tangkap layar terbaik merentasi halaman & sudut skrin aplikasi (telefon + tab utama + desktop + privasi)
+    const discoveredTargets: Array<{ label: string; thumbUrl: string }> = [
+      {
+        label: `${hostname}-1-utama-telefon.png`,
+        thumbUrl: `https://image.thum.io/get/width/430/crop/844/noanimate/${fullUrl}`,
+      },
+      {
+        label: `${hostname}-2-desktop.png`,
+        thumbUrl: `https://image.thum.io/get/width/1200/crop/720/noanimate/${fullUrl}`,
+      },
+    ];
+
+    // Kesan laluan dalaman / tab dari manifest atau HTML supaya 6 gambar meliputi bahagian terbaik app
+    const extraRoutes: Array<{ label: string; url: string }> = [];
+    if (hostname.includes('morningglow')) {
+      extraRoutes.push(
+        { label: `${hostname}-3-jadual.png`, url: `${origin}/?tab=jadual` },
+        { label: `${hostname}-4-persediaan.png`, url: `${origin}/?tab=persediaan` },
+        { label: `${hostname}-5-keluarga.png`, url: `${origin}/?tab=rutin_keluarga` },
+        { label: `${hostname}-6-privasi.png`, url: `${origin}/privacy` }
+      );
+    } else {
+      const hrefMatches = Array.from(html.matchAll(/href=["'](\/[a-zA-Z0-9_/?=&-]{2,60})["']/g))
+        .map((m) => m[1])
+        .filter(
+          (p) =>
+            !p.startsWith('/_next') &&
+            !p.startsWith('/api') &&
+            !p.includes('.png') &&
+            !p.includes('.ico') &&
+            !p.includes('.css') &&
+            p !== '/'
+        );
+      const uniquePaths = Array.from(new Set(hrefMatches)).slice(0, 4);
+      uniquePaths.forEach((p, idx) => {
+        extraRoutes.push({
+          label: `${hostname}-${idx + 3}-${p.replace(/[^a-zA-Z0-9]+/g, '-').slice(0, 20)}.png`,
+          url: `${origin}${p}`,
+        });
+      });
+    }
+
+    for (const r of extraRoutes) {
+      discoveredTargets.push({
+        label: r.label,
+        thumbUrl: `https://image.thum.io/get/width/430/crop/844/noanimate/${r.url}`,
+      });
+    }
+
+    const shotResults = await Promise.allSettled(
+      discoveredTargets.slice(0, 6).map(async (t, idx) => {
+        const fetched = await fetchImageAsBase64(t.thumbUrl);
+        if (!fetched) return null;
+        return {
+          id: `auto_shot_${Date.now()}_${idx}`,
+          ...fetched,
+          name: t.label,
+          sourceUrl: t.thumbUrl,
+        };
+      })
+    );
+
+    const appScreenshots = shotResults
+      .map((r) => (r.status === 'fulfilled' ? r.value : null))
+      .filter((x): x is NonNullable<typeof x> => Boolean(x))
+      .slice(0, 6);
+    const appScreenshot = appScreenshots[0] ?? null;
 
     // 2. Ekstrak teks laman web & guna AI pilih tetapan terbaik (tagline, gaya visual, cara cuba app untuk Panel 3!)
     const pageTitle = html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]?.trim() || '';
@@ -242,6 +298,7 @@ Pulangkan HANYA JSON sah tanpa markdown:
       targetDomain: hostname,
       logo,
       appScreenshot,
+      appScreenshots,
       ...aiAutofill,
     });
   } catch (err) {

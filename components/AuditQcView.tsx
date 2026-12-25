@@ -181,7 +181,9 @@ export function AuditQcView({
       if (data.logo) {
         onChangeLogo(data.logo);
       }
-      if (data.appScreenshot && (force || screenshots.length === 0)) {
+      if (Array.isArray(data.appScreenshots) && data.appScreenshots.length > 0 && (force || screenshots.length === 0)) {
+        onChangeScreenshots(data.appScreenshots.slice(0, 6));
+      } else if (data.appScreenshot && (force || screenshots.length === 0)) {
         const rest = screenshots.filter((s) => !s.id.startsWith('auto_shot_'));
         onChangeScreenshots([data.appScreenshot, ...rest].slice(0, 6));
       }
@@ -1244,7 +1246,7 @@ export function AuditQcView({
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-slate-200 dark:divide-slate-800">
+          <div className="flex flex-nowrap gap-3 overflow-x-auto p-4 snap-x">
             {filteredItems.map((item) => {
               const isOpen = expandedId === item.id;
               const sevLabel = pick(UI_COPY.qc.severityLabels[item.severity], lang);
@@ -1255,7 +1257,7 @@ export function AuditQcView({
               return (
                 <div
                   key={item.id}
-                  className="transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                  className="w-[300px] sm:w-[350px] shrink-0 snap-start rounded-xl border border-slate-200 bg-white transition-colors hover:border-indigo-300 dark:border-slate-800 dark:bg-slate-950"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
                     <button
