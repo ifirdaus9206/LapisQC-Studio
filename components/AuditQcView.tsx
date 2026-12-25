@@ -616,17 +616,20 @@ export function AuditQcView({
               : 'Severity weights: Critical 10 · Visual 7 · Medium 4 · Suggestion 1'}
           </span>
           <div className="flex flex-wrap items-center gap-2.5">
-            {onClearOldQcIssues && qcItems.length > 0 && (
+            {onClearOldQcIssues && (qcItems.length > 0 || screenshots.length > 0) && (
               <button
                 type="button"
-                onClick={onClearOldQcIssues}
+                onClick={async () => {
+                  onChangeScreenshots([]);
+                  await onClearOldQcIssues();
+                }}
                 disabled={auditing}
                 className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-red-200 bg-red-50/80 px-3.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100 disabled:opacity-50 whitespace-nowrap dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 {lang === 'bm'
-                  ? `Kosongkan Isu Lama (${qcItems.length})`
-                  : `Clear Old Issues (${qcItems.length})`}
+                  ? `Kosongkan Isu & Gambar Lama (${qcItems.length})`
+                  : `Clear Old Issues & Shots (${qcItems.length})`}
               </button>
             )}
             <button
