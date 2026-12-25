@@ -48,7 +48,6 @@ import { fileToCompressedImage } from '@/lib/mediaClient';
 import { exportQcAuditPdf } from '@/lib/pdfReport';
 import { TestingProtocolPanel } from './TestingProtocolPanel';
 import { QcCodeFixPanel } from './QcCodeFixPanel';
-import { AutoFixAgentPanel } from './AutoFixAgentPanel';
 
 export interface ManualQcIssueInput {
   layer: QcLayerId;
@@ -886,18 +885,21 @@ export function AuditQcView({
         </div>
       </section>
 
-      {/* Deep AI QC Code-Fix Analysis Studio */}
+      {/* Deep AI QC Code-Fix Analysis Studio + Unified GitHub Auto-Push */}
       <div ref={codeFixSectionRef}>
         <QcCodeFixPanel
           qcItems={qcItems}
           report={codeFixReport}
           analyzing={analyzingCodeFix}
+          auditing={auditing}
           error={codeFixError}
           frameworkHint={frameworkHint}
+          targetDomainOrUrl={project.targetDomain || project.targetUrl}
           lang={lang}
           onChangeFrameworkHint={setFrameworkHint}
           onRunAnalysis={handleRunCodeFixAnalysis}
           onApplyFixNote={handleApplyAiFixNote}
+          onRerunAudit={() => onRunAudit('all')}
         />
       </div>
 
@@ -1509,15 +1511,6 @@ export function AuditQcView({
           </button>
         </div>
       </section>
-
-      {/* Paparan Khas: Auto-Baiki Ejen Ke GitHub (Peringkat 1 Semak -> Peringkat 2 Lihat Diff -> Peringkat 3 Hantar) */}
-      <AutoFixAgentPanel
-        project={project}
-        qcItems={qcItems}
-        auditing={auditing}
-        lang={lang}
-        onRerunAudit={() => onRunAudit('all')}
-      />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertTriangle,
@@ -10,8 +10,13 @@ import {
   ChevronUp,
   Code2,
   Copy,
+  ExternalLink,
   FileCode2,
+  GitCommit,
   Loader2,
+  RefreshCw,
+  Rocket,
+  Search,
   Sparkles,
   Wrench,
 } from 'lucide-react';
@@ -30,12 +35,33 @@ interface QcCodeFixPanelProps {
   qcItems: QcItemRecord[];
   report: QcCodeFixReport | null;
   analyzing: boolean;
+  auditing?: boolean;
   error: string | null;
   frameworkHint: QcCodeFixFrameworkHint;
+  targetDomainOrUrl?: string;
   lang: UiLang;
   onChangeFrameworkHint: (hint: QcCodeFixFrameworkHint) => void;
   onRunAnalysis: (targetIssues?: QcItemRecord[]) => Promise<void>;
   onApplyFixNote: (issueId: string, note: string, markFixed?: boolean) => Promise<void>;
+  onRerunAudit?: () => Promise<void>;
+}
+
+interface GithubPreviewPatch {
+  filePath: string;
+  fileSha: string;
+  summaryBm: string;
+  commitMessage: string;
+  findExact: string;
+  replaceWith: string;
+}
+
+function guessGithubRepo(domainOrUrl: string): string {
+  const s = domainOrUrl.toLowerCase();
+  if (s.includes('morningglow')) return 'ifirdaus9206/morning-glow-ai';
+  if (s.includes('studio.fzhab')) return 'ifirdaus9206/LapisQC-Studio';
+  if (s.includes('admin.fzhab')) return 'ifirdaus9206/perojek-AI-agent-';
+  if (s.includes('fzhab.online')) return 'ifirdaus9206/FZHub';
+  return 'ifirdaus9206/morning-glow-ai';
 }
 
 const MOTION_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
@@ -44,17 +70,34 @@ export function QcCodeFixPanel({
   qcItems,
   report,
   analyzing,
+  auditing = false,
   error,
   frameworkHint,
+  targetDomainOrUrl = '',
   lang,
   onChangeFrameworkHint,
   onRunAnalysis,
   onApplyFixNote,
+  onRerunAudit,
 }: QcCodeFixPanelProps) {
   const [scope, setScope] = useState<'open' | 'all'>('open');
   const [expandedIssueId, setExpandedIssueId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [applyingId, setApplyingId] = useState<string | null>(null);
+
+  // Unified GitHub Auto-Fix states per suggestion card
+  const defaultRepo = useMemo(() => guessGithubRepo(targetDomainOrUrl), [targetDomainOrUrl]);
+  const [repo, setRepo] = useState<string>(defaultRepo);
+  const [branch, setBranch] = useState<string>('main');
+  const [fileOverrides, setFileOverrides] = useState<Record<string, string>>({});
+  const [previewLoadingId, setPreviewLoadingId] = useState<string | null>(null);
+  const [previews, setPreviews] = useState<Record<string, GithubPreviewPatch>>({});
+  const [committingId, setCommittingId] = useState<string | null>(null);
+  const [commitResults, setCommitResults] = useState<
+    Record<string, { commitSha: string; commitUrl: string }>
+  >({});
+  const [githubErrors, setGithubErrors] = useState<Record<string, string>>({});
+  const [rerunningAudit, setRerunningAudit] = useState(false);
 
   const openItems = qcItems.filter((item) => item.status !== 'fixed');
   const targetList = scope === 'open' ? openItems : qcItems;
@@ -94,6 +137,101 @@ export function QcCodeFixPanel({
       await onApplyFixNote(s.issueId, note, markFixed);
     } finally {
       setApplyingId(null);
+    }
+  }
+
+  async function handleStage1GithubPreview(s: QcCodeFixSuggestion) {
+    const filePath = (fileOverrides[s.issueId] ?? s.targetFileHint ?? 'next.config.ts').trim();
+    setPreviewLoadingId(s.issueId);
+    setGithubErrors((prev) => {
+      const next = { ...prev };
+      delete next[s.issueId];
+      return next;
+    });
+    try {
+      const res = await fetch('/api/audit/auto-fix-github', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'preview',
+          repo: (repo || defaultRepo).trim(),
+          branch: (branch || 'main').trim(),
+          filePath,
+          issueTitle: s.issueTitle,
+          fixInstructions: `${s.patchStrategyBm}\n\nKod pembetulan cadangan:\n${s.afterSnippet}`,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal menyemak fail GitHub.');
+      setPreviews((prev) => ({ ...prev, [s.issueId]: data as GithubPreviewPatch }));
+    } catch (err) {
+      setGithubErrors((prev) => ({
+        ...prev,
+        [s.issueId]: err instanceof Error ? err.message : 'Gagal menjana pratonton GitHub.',
+      }));
+    } finally {
+      setPreviewLoadingId(null);
+    }
+  }
+
+  async function handleStage2GithubCommit(s: QcCodeFixSuggestion) {
+    const patch = previews[s.issueId];
+    if (!patch) return;
+    setCommittingId(s.issueId);
+    setGithubErrors((prev) => {
+      const next = { ...prev };
+      delete next[s.issueId];
+      return next;
+    });
+    try {
+      const res = await fetch('/api/audit/auto-fix-github', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'commit',
+          repo: (repo || defaultRepo).trim(),
+          branch: (branch || 'main').trim(),
+          filePath: patch.filePath,
+          fileSha: patch.fileSha,
+          findExact: patch.findExact,
+          replaceWith: patch.replaceWith,
+          commitMessage: patch.commitMessage,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal menolak komit ke GitHub.');
+      setCommitResults((prev) => ({
+        ...prev,
+        [s.issueId]: { commitSha: data.commitSha, commitUrl: data.commitUrl },
+      }));
+      setPreviews((prev) => {
+        const next = { ...prev };
+        delete next[s.issueId];
+        return next;
+      });
+      // Auto-mark QC issue as fixed immediately so open count drops right away
+      const note = `[Auto-Baiki GitHub ${data.commitSha} · ${patch.filePath}] ${patch.summaryBm}`.slice(
+        0,
+        780
+      );
+      await onApplyFixNote(s.issueId, note, true);
+    } catch (err) {
+      setGithubErrors((prev) => ({
+        ...prev,
+        [s.issueId]: err instanceof Error ? err.message : 'Gagal menghantar kod ke GitHub.',
+      }));
+    } finally {
+      setCommittingId(null);
+    }
+  }
+
+  async function handleRerunAuditInPlace() {
+    if (!onRerunAudit || rerunningAudit || auditing) return;
+    setRerunningAudit(true);
+    try {
+      await onRerunAudit();
+    } finally {
+      setRerunningAudit(false);
     }
   }
 
@@ -165,7 +303,53 @@ export function QcCodeFixPanel({
               </>
             )}
           </motion.button>
+
+          {onRerunAudit && (
+            <button
+              type="button"
+              disabled={rerunningAudit || auditing}
+              onClick={handleRerunAuditInPlace}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-indigo-200 bg-white px-3.5 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-50 disabled:opacity-50 whitespace-nowrap dark:border-indigo-800 dark:bg-slate-900 dark:text-indigo-300"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${rerunningAudit || auditing ? 'animate-spin' : ''}`} />
+              {rerunningAudit || auditing
+                ? lang === 'bm'
+                  ? 'Sedang Audit...'
+                  : 'Auditing...'
+                : lang === 'bm'
+                  ? 'Jalankan Audit Semula'
+                  : 'Re-run Audit'}
+            </button>
+          )}
         </div>
+      </div>
+
+      {/* Bar Repositori GitHub Bersepadu (1 Tempat Terus Hantar) */}
+      <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200/70 bg-white/75 px-3 py-2 text-xs dark:border-indigo-900/50 dark:bg-slate-900/60">
+        <span className="font-semibold text-indigo-700 dark:text-indigo-300">
+          ⚡ {lang === 'bm' ? 'Auto-Hantar GitHub:' : 'GitHub Auto-Push:'}
+        </span>
+        <input
+          type="text"
+          value={repo}
+          onChange={(e) => setRepo(e.target.value)}
+          placeholder="ifirdaus9206/morning-glow-ai"
+          aria-label="Repositori GitHub"
+          className="h-7 min-w-[200px] flex-1 rounded-md border border-slate-200 bg-white px-2 font-mono text-[11px] text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+        />
+        <input
+          type="text"
+          value={branch}
+          onChange={(e) => setBranch(e.target.value)}
+          placeholder="main"
+          aria-label="Cawangan GitHub"
+          className="h-7 w-20 rounded-md border border-slate-200 bg-white px-2 font-mono text-[11px] text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+        />
+        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+          {lang === 'bm'
+            ? 'Tekan Peringkat 1 pada mana-mana kad di bawah — fail & kod auto-masuk.'
+            : 'Click Stage 1 on any card below — file & patch auto-fill.'}
+        </span>
       </div>
 
       {qcItems.length === 0 && !analyzing && (
@@ -386,6 +570,135 @@ export function QcCodeFixPanel({
                                   </ul>
                                 </div>
                               )}
+
+                              {/* Unified 1-Place GitHub Auto-Fix Bar (Auto-fills targetFileHint + afterSnippet) */}
+                              <div className="w-full space-y-2.5 rounded-xl border border-indigo-200/80 bg-indigo-50/50 p-3 dark:border-indigo-900/50 dark:bg-indigo-950/20">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
+                                    ⚡ {lang === 'bm' ? 'Auto-Baiki Terus Ke GitHub:' : 'Direct GitHub Auto-Fix:'}
+                                  </span>
+                                  <input
+                                    type="text"
+                                    value={fileOverrides[s.issueId] ?? s.targetFileHint}
+                                    onChange={(e) =>
+                                      setFileOverrides((prev) => ({
+                                        ...prev,
+                                        [s.issueId]: e.target.value,
+                                      }))
+                                    }
+                                    aria-label="Fail sasaran GitHub"
+                                    className="h-8 min-w-[180px] flex-1 rounded-lg border border-indigo-200 bg-white px-2.5 font-mono text-[11px] text-slate-800 outline-none focus:border-indigo-500 dark:border-indigo-800 dark:bg-slate-950 dark:text-slate-100"
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={previewLoadingId === s.issueId || committingId === s.issueId}
+                                    onClick={() => handleStage1GithubPreview(s)}
+                                    className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#4F46E5] px-3 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 disabled:opacity-50 whitespace-nowrap"
+                                  >
+                                    {previewLoadingId === s.issueId ? (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    ) : (
+                                      <Search className="h-3.5 w-3.5" />
+                                    )}
+                                    {previewLoadingId === s.issueId
+                                      ? lang === 'bm'
+                                        ? 'Menyemak GitHub...'
+                                        : 'Checking GitHub...'
+                                      : lang === 'bm'
+                                        ? 'Peringkat 1: Semak & Sedia Pembetulan'
+                                        : 'Stage 1: Preview GitHub Fix'}
+                                  </button>
+                                </div>
+
+                                {githubErrors[s.issueId] && (
+                                  <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[11px] text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
+                                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                                    <span>{githubErrors[s.issueId]}</span>
+                                  </div>
+                                )}
+
+                                {previews[s.issueId] && (
+                                  <div className="space-y-2.5 rounded-lg border border-emerald-200 bg-white p-3 dark:border-emerald-900/50 dark:bg-slate-900">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                                        ✅ {lang === 'bm' ? 'Peringkat 2: Semak Perubahan Sebenar GitHub' : 'Stage 2: Review Live GitHub Patch'} —{' '}
+                                        <span className="font-mono">{previews[s.issueId].filePath}</span>
+                                      </p>
+                                      <button
+                                        type="button"
+                                        disabled={committingId === s.issueId}
+                                        onClick={() => handleStage2GithubCommit(s)}
+                                        className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50 whitespace-nowrap"
+                                      >
+                                        {committingId === s.issueId ? (
+                                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                        ) : (
+                                          <Rocket className="h-3.5 w-3.5" />
+                                        )}
+                                        {committingId === s.issueId
+                                          ? lang === 'bm'
+                                            ? 'Menghantar...'
+                                            : 'Pushing...'
+                                          : lang === 'bm'
+                                            ? 'Peringkat 3: Hantar Terus Ke GitHub'
+                                            : 'Stage 3: Push Directly to GitHub'}
+                                      </button>
+                                    </div>
+                                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                                      {previews[s.issueId].summaryBm}
+                                    </p>
+                                    <div className="grid gap-2 lg:grid-cols-2">
+                                      <pre className="max-h-40 overflow-x-auto rounded-lg border border-red-200/70 bg-[#0F172A] p-2.5 font-mono text-[10px] leading-relaxed text-red-200">
+                                        <code>{previews[s.issueId].findExact}</code>
+                                      </pre>
+                                      <pre className="max-h-40 overflow-x-auto rounded-lg border border-emerald-300/70 bg-[#0F172A] p-2.5 font-mono text-[10px] leading-relaxed text-emerald-200">
+                                        <code>{previews[s.issueId].replaceWith}</code>
+                                      </pre>
+                                    </div>
+                                  </div>
+                                )}
+
+                                {commitResults[s.issueId] && (
+                                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+                                    <div className="flex items-center gap-2">
+                                      <GitCommit className="h-4 w-4 text-emerald-600" />
+                                      <span>
+                                        {lang === 'bm'
+                                          ? 'Berjaya dihantar ke GitHub & ditanda Selesai!'
+                                          : 'Pushed to GitHub & marked Fixed!'}{' '}
+                                        <strong className="font-mono">{commitResults[s.issueId].commitSha}</strong>
+                                      </span>
+                                      <a
+                                        href={commitResults[s.issueId].commitUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 underline hover:text-emerald-950"
+                                      >
+                                        GitHub <ExternalLink className="h-3 w-3" />
+                                      </a>
+                                    </div>
+                                    {onRerunAudit && (
+                                      <button
+                                        type="button"
+                                        disabled={rerunningAudit || auditing}
+                                        onClick={handleRerunAuditInPlace}
+                                        className="inline-flex h-7 items-center gap-1.5 rounded-md bg-emerald-700 px-2.5 text-[11px] font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                                      >
+                                        <RefreshCw
+                                          className={`h-3 w-3 ${rerunningAudit || auditing ? 'animate-spin' : ''}`}
+                                        />
+                                        {rerunningAudit || auditing
+                                          ? lang === 'bm'
+                                            ? 'Sedang Audit Semula...'
+                                            : 'Re-auditing...'
+                                          : lang === 'bm'
+                                            ? 'Jalankan Audit Semula'
+                                            : 'Re-run Audit'}
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
 
                               {linkedItem && (
                                 <div className="flex flex-wrap items-center gap-2">
