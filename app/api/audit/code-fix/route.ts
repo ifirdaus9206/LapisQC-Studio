@@ -120,58 +120,59 @@ export async function POST(req: Request) {
       issues,
     } = parsed.data;
 
-    const issueCatalog = issues
+    // Utamakan 6 isu paling kritikal dahulu supaya penjanaan kod selesai pantas (<15s) dan tidak pernah timeout di Vercel
+    const sevRank: Record<string, number> = { critical: 0, visual_issue: 1, medium: 2, suggestion: 3 };
+    const prioritizedIssues = [...issues]
+      .sort((a, b) => (sevRank[a.severity] ?? 9) - (sevRank[b.severity] ?? 9))
+      .slice(0, 6);
+
+    const issueCatalog = prioritizedIssues
       .map(
         (it, idx) =>
           `${idx + 1}. [id=${it.id}] [layer=${it.layer}] [severity=${it.severity}] [status=${it.status}]
    Title (BM): ${it.titleBm || it.titleEn}
    Title (EN): ${it.titleEn || it.titleBm}
-   Finding (BM): ${it.findingBm || it.findingEn}
-   Finding (EN): ${it.findingEn || it.findingBm}
-   Existing Fix Hint: ${it.fixStepsEn || it.fixStepsBm}
-   Evidence/Location: ${it.evidence || 'N/A'}`
+   Finding (BM): ${(it.findingBm || it.findingEn).slice(0, 350)}
+   Evidence/Location: ${(it.evidence || 'N/A').slice(0, 200)}`
       )
       .join('\n\n');
 
     const prompt = `You are a Principal Software Architect & Automated Remediation Engineer.
-Analyze the following QC issue list for "${appName || 'Target App'}" (${targetUrl || targetDomain || 'unspecified URL'}) and produce deep root-cause diagnosis plus concrete, production-ready Before → After code fix patches.
+Analyze the following QC issue list for "${appName || 'Target App'}" (${targetUrl || targetDomain || 'unspecified URL'}) and produce root-cause diagnosis plus concrete, production-ready Before → After code fix patches.
 
 Stack Context:
 - Requested Stack Target: ${frameworkHint} (${FRAMEWORK_INSTRUCTIONS[frameworkHint]})
 - Detected Architecture Stack: ${detectedStack.length > 0 ? detectedStack.join(', ') : 'Not probed yet'}
 - Architecture Summary: ${architectureSummary || 'None provided'}
 
-QC Issues to Analyze (${issues.length} total):
+QC Issues to Analyze (${prioritizedIssues.length} top priority issues):
 ${issueCatalog}
 
 Requirements:
-1. Return ONE detailed remediation suggestion in "suggestions" for EVERY issue provided above, preserving its exact "issueId", "layer", and "severity". Order them by highest remediation priority (critical & security/functional blockers first, then visual_issue, medium, suggestion).
-2. "targetFileHint" must give a realistic concrete file path or config target (e.g., "next.config.ts", "app/layout.tsx", "components/Header.tsx", "android/app/src/main/AndroidManifest.xml").
-3. "beforeSnippet" should be a concise 4-10 line snippet illustrating the typical defective pattern causing the finding.
-4. "afterSnippet" must be a clean, realistic, copy-ready 8-22 line production-grade code fix (no hand-waving TODO comments, secure by default, accessible, responsive).
-5. Provide concise, accurate Bahasa Malaysia ("*Bm") AND English ("*En") explanations for executiveDiagnosis, rootCause, patchStrategy, and 2-3 concrete verificationSteps per issue.
+1. Return ONE detailed remediation suggestion in "suggestions" for EVERY issue provided above, preserving its exact "issueId", "layer", and "severity".
+2. "targetFileHint" must give a realistic concrete file path or config target (e.g., "next.config.ts", "app/layout.tsx", "components/Header.tsx").
+3. "beforeSnippet" should be a concise 4-8 line snippet illustrating the defective pattern.
+4. "afterSnippet" must be a clean, copy-ready 8-18 line production-grade code fix.
+5. Provide concise, accurate Bahasa Malaysia ("*Bm") AND English ("*En") explanations for executiveDiagnosis, rootCause, patchStrategy, and 2 concrete verificationSteps per issue.
 6. Return ONLY valid JSON strictly matching the schema.`;
 
-    const interaction = await ai.interactions.create({
-      model: 'gemini-4-neon',
-      input: prompt,
-      store: false,
-      generation_config: {
-        thinking_level: 'medium',
-      },
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: CODE_FIX_SCHEMA,
+    const genRes = await ai.models.generateContent({
+      model: process.env.GEMINI_CODEFIX_MODEL || 'gemini-3.5-flash-lite',
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: CODE_FIX_SCHEMA as any,
+        maxOutputTokens: 6000,
       },
     });
 
-    if (!interaction.output_text) {
+    const outputText = genRes.text?.trim();
+    if (!outputText) {
       throw new Error('AI tidak memulangkan cadangan kod. Sila cuba lagi.');
     }
 
-    const raw = extractJsonFromText<Partial<QcCodeFixReport>>(interaction.output_text);
-    const issueMap = new Map(issues.map((i) => [i.id, i]));
+    const raw = extractJsonFromText<Partial<QcCodeFixReport>>(outputText);
+    const issueMap = new Map(prioritizedIssues.map((i) => [i.id, i]));
     const validLayers = new Set<QcLayerId>([
       'ux_beauty',
       'functional',
@@ -185,7 +186,7 @@ Requirements:
     const suggestions: QcCodeFixSuggestion[] = (Array.isArray(raw.suggestions) ? raw.suggestions : [])
       .slice(0, 12)
       .map((s, idx) => {
-        const matched = issueMap.get(String(s.issueId || '')) ?? issues[idx];
+        const matched = issueMap.get(String(s.issueId || '')) ?? prioritizedIssues[idx];
         const layer: QcLayerId = validLayers.has(s.layer as QcLayerId)
           ? (s.layer as QcLayerId)
           : (matched?.layer ?? 'functional');
@@ -232,6 +233,7 @@ Requirements:
 
     return NextResponse.json({ report });
   } catch (err) {
-    return NextResponse.json({ error: formatGeminiError(err) }, { status: 500 });
+    const formatted = formatGeminiError(err);
+    return NextResponse.json({ error: formatted.message }, { status: formatted.status });
   }
 }
