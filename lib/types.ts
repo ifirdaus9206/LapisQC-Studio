@@ -1,6 +1,16 @@
 export type LanguageMode = 'bm' | 'en' | 'both';
 export type UiLang = 'bm' | 'en';
-export type VisualStyleId = 'cinematic' | 'comic' | 'photorealistic' | 'stylized3d';
+export type VisualStyleId =
+  | 'cinematic'
+  | 'comic'
+  | 'photorealistic'
+  | 'stylized3d'
+  | 'anime'
+  | 'cyberpunk'
+  | 'claymation'
+  | 'watercolor'
+  | 'cartoon2d'
+  | 'pixelart';
 export type AspectRatioId = '9:16' | '16:9';
 export type VideoQualityId = '360p' | '720p';
 export type QcLayerId =
@@ -441,6 +451,66 @@ export const VISUAL_STYLES: StyleOption[] = [
     promptHint:
       'stylized cheerful 3D animated film still, soft global illumination, tactile refined shaders, expressive adorable characters, warm sunlit modern setting, clean framing, no text, no watermark',
     previewImage: '/images/style-3d.jpg',
+  },
+  {
+    id: 'anime',
+    labelBm: 'Anime Jepun / Studio Ghibli',
+    labelEn: 'Japanese Anime / Ghibli Film',
+    descBm: 'Gaya anime sinematik penuh emosi, langit cerah & mata ekspresif yang digemari ramai di TikTok.',
+    descEn: 'Lush hand-painted Japanese anime aesthetic with expressive eyes and luminous skies.',
+    promptHint:
+      'high-budget Japanese anime feature film still, Studio Ghibli inspired hand-painted backgrounds, expressive anime eyes, warm glowing sunlight, vibrant cel animation, no text, no watermark',
+    previewImage: '/images/style-comic.jpg',
+  },
+  {
+    id: 'cyberpunk',
+    labelBm: 'Neon Cyberpunk Futuristik',
+    labelEn: 'Neon Cyberpunk Futuristic',
+    descBm: 'Lampu neon ungu-biru dramatik, aura teknologi AI canggih yang memukau dalam 1 saat pertama.',
+    descEn: 'Electric magenta-and-cyan neon lighting with sleek futuristic tech energy that stops scrolling.',
+    promptHint:
+      'neon cyberpunk futuristic night scene, electric cyan and magenta reflections, rain-slicked glowing city bokeh, ultra-sharp high-contrast sci-fi lighting, no text, no watermark',
+    previewImage: '/images/style-cinematic.jpg',
+  },
+  {
+    id: 'claymation',
+    labelBm: 'Stop-Motion Tanah Liat (Clay)',
+    labelEn: 'Cute Claymation Stop-Motion',
+    descBm: 'Watak tanah liat 3D comel & unik (gaya Aardman/Shaun the Sheep), sangat lain daripada biasa!',
+    descEn: 'Charming handcrafted miniature clay stop-motion look with tactile fingerprints and cozy lighting.',
+    promptHint:
+      'handcrafted miniature claymation stop-motion animation still, tactile sculpted modeling clay textures, cute expressive characters, miniature diorama lighting, tilt-shift depth of field, no text',
+    previewImage: '/images/style-3d.jpg',
+  },
+  {
+    id: 'watercolor',
+    labelBm: 'Lukisan Cat Air & Buku Cerita',
+    labelEn: 'Warm Watercolor Storybook',
+    descBm: 'Lembut, estetik & menyentuh hati — sesuai untuk cerita keluarga, motivasi pagi & santai.',
+    descEn: 'Soft, heartwarming hand-painted watercolor storybook art ideal for emotional family & morning tales.',
+    promptHint:
+      'whimsical hand-painted watercolor and gouache storybook illustration, soft paper grain texture, warm pastel golden morning washes, delicate ink linework, cozy heartwarming atmosphere, no text',
+    previewImage: '/images/style-photo.jpg',
+  },
+  {
+    id: 'cartoon2d',
+    labelBm: 'Kartun 2D Comel & Ceria',
+    labelEn: 'Cute 2D Cartoon Animation',
+    descBm: 'Gaya kartun TV 2D warna terang & ekspresi muka lucu — sangat digemari remaja & keluarga!',
+    descEn: 'Bright Saturday-morning 2D cartoon animation with bold clean outlines and hilarious expressions.',
+    promptHint:
+      'vibrant modern 2D TV cartoon animation frame, clean smooth vector outlines, bright cheerful colors, exaggerated funny character expressions, crisp flat lighting, no text, no watermark',
+    previewImage: '/images/style-comic.jpg',
+  },
+  {
+    id: 'pixelart',
+    labelBm: 'Seni Pixel Retro 16-Bit',
+    labelEn: 'Retro 16-Bit Pixel Art',
+    descBm: 'Gaya permainan video klasik 16-bit yang unik & menarik perhatian golongan muda di FYP.',
+    descEn: 'Charming retro 16-bit indie game pixel art aesthetic with crisp pixel blocks and cozy colors.',
+    promptHint:
+      'crisp 16-bit retro video game pixel art scene, detailed pixel sprite character with expressive face, vibrant indie game color palette, nostalgic cozy pixel background, no text',
+    previewImage: '/images/style-cinematic.jpg',
   },
 ];
 

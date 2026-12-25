@@ -21,8 +21,14 @@ const styleNormalizer = z.preprocess((val) => {
   if (raw === '3d' || raw === 'stylized3d' || raw === 'stylized_3d') return 'stylized3d';
   if (raw === 'photo' || raw === 'photorealistic') return 'photorealistic';
   if (raw === 'comic') return 'comic';
+  if (raw === 'anime') return 'anime';
+  if (raw === 'cyberpunk') return 'cyberpunk';
+  if (raw === 'claymation') return 'claymation';
+  if (raw === 'watercolor') return 'watercolor';
+  if (raw === 'cartoon2d' || raw === 'cartoon') return 'cartoon2d';
+  if (raw === 'pixelart' || raw === 'pixel') return 'pixelart';
   return 'cinematic';
-}, z.enum(['cinematic', 'comic', 'photorealistic', 'stylized3d']));
+}, z.enum(['cinematic', 'comic', 'photorealistic', 'stylized3d', 'anime', 'cyberpunk', 'claymation', 'watercolor', 'cartoon2d', 'pixelart']));
 
 const requestSchema = z.object({
   appName: z.string().min(1).max(120),

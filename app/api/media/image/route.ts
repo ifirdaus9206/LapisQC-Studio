@@ -10,8 +10,14 @@ const styleNormalizer = z.preprocess((val) => {
   if (raw === '3d' || raw === 'stylized3d' || raw === 'stylized_3d') return 'stylized3d';
   if (raw === 'photo' || raw === 'photorealistic') return 'photorealistic';
   if (raw === 'comic') return 'comic';
+  if (raw === 'anime') return 'anime';
+  if (raw === 'cyberpunk') return 'cyberpunk';
+  if (raw === 'claymation') return 'claymation';
+  if (raw === 'watercolor') return 'watercolor';
+  if (raw === 'cartoon2d' || raw === 'cartoon') return 'cartoon2d';
+  if (raw === 'pixelart' || raw === 'pixel') return 'pixelart';
   return 'cinematic';
-}, z.enum(['cinematic', 'comic', 'photorealistic', 'stylized3d']));
+}, z.enum(['cinematic', 'comic', 'photorealistic', 'stylized3d', 'anime', 'cyberpunk', 'claymation', 'watercolor', 'cartoon2d', 'pixelart']));
 
 const requestSchema = z.object({
   prompt: z.string().min(1).max(1800),
@@ -67,7 +73,10 @@ async function captureLiveAppScreenshot(targetUrl: string): Promise<{
   }
 }
 
-const STRONG_STYLE_DIRECTIVES: Record<'cinematic' | 'comic' | 'photorealistic' | 'stylized3d', string> = {
+const STRONG_STYLE_DIRECTIVES: Record<
+  'cinematic' | 'comic' | 'photorealistic' | 'stylized3d' | 'anime' | 'cyberpunk' | 'claymation' | 'watercolor' | 'cartoon2d' | 'pixelart',
+  string
+> = {
   cinematic:
     'ANAMORPHIC HOLLYWOOD CINEMA FILM STILL, 35mm movie cinematography, moody dramatic teal-and-amber rim lighting, shallow cinema depth of field, subtle film grain, theatrical storytelling composition.',
   comic:
@@ -76,6 +85,18 @@ const STRONG_STYLE_DIRECTIVES: Record<'cinematic' | 'comic' | 'photorealistic' |
     'RAW CANDID REAL-LIFE DSLR / SMARTPHONE PHOTOGRAPH, natural Malaysian daylight, authentic real-world textures, candid documentary realism, sharp real camera lens look. STRICTLY REAL-LIFE PHOTO — NOT cartoon, NOT 3D animation, NOT illustration.',
   stylized3d:
     'PIXAR / DISNEY 3D ANIMATED FEATURE FILM RENDER, charming stylized 3D CGI character with big expressive glossy eyes, soft volumetric studio lighting, rich colorful 3D textures, playful animated movie aesthetic. STRICTLY 3D ANIMATED MOVIE STYLE — NOT 2D comic and NOT raw photo.',
+  anime:
+    'STUDIO GHIBLI / MAKOTO SHINKAI JAPANESE ANIME FEATURE FILM STILL, hand-painted luminous 2D anime backgrounds, expressive large anime eyes, soft cel-shading, dramatic glowing sky. STRICTLY JAPANESE ANIME ART — NOT 3D CGI and NOT photo.',
+  cyberpunk:
+    'FUTURISTIC NEON CYBERPUNK SCI-FI SCENE, glowing electric cyan, magenta and purple neon rim lighting, sleek holographic atmosphere, dramatic night city reflections, ultra-modern viral energy.',
+  claymation:
+    'HANDCRAFTED MINIATURE CLAYMATION STOP-MOTION FILM STILL (Aardman / Wallace & Gromit style), visible sculpted modeling clay texture, tiny handmade props, cozy miniature studio lights, super cute quirky stop-motion look.',
+  watercolor:
+    'WHIMSICAL HAND-PAINTED WATERCOLOR & GOUACHE STORYBOOK ILLUSTRATION, visible textured watercolor paper, soft warm pastel pigment washes, delicate hand-drawn ink outlines, heartwarming fairy-tale aesthetic.',
+  cartoon2d:
+    'VIBRANT MODERN 2D TV CARTOON ANIMATION STILL (classic Disney / Cartoon Network 2D look), bold clean outlines, cheerful bright flat colors, hilarious expressive cartoon face. STRICTLY 2D CARTOON — NOT 3D CGI and NOT photo.',
+  pixelart:
+    'RETRO 16-BIT INDIE VIDEO GAME PIXEL ART SCENE, crisp visible pixel grid, charming expressive pixel character, nostalgic vibrant SNES / Stardew Valley pixel aesthetic. STRICTLY PIXEL ART.',
 };
 
 export async function POST(req: NextRequest) {

@@ -163,12 +163,56 @@ export function CapCutTimelineEditor({
   const [exportProgress, setExportProgress] = useState(0);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [copiedPack, setCopiedPack] = useState(false);
 
   const panelMap = useMemo(() => {
     const map = new Map<number, StoryPanelRecord>();
     for (const p of panels) map.set(p.panelNumber, p);
     return map;
   }, [panels]);
+
+  // Skor Viral AI & Cadangan Hashtag FYP Malaysia terus dalam Editor CapCut
+  const viralScore = useMemo(() => {
+    let score = 45;
+    if (panelMap.get(1)?.voiceoverBm || panelMap.get(1)?.captionBm) score += 15;
+    if (panelMedia[3]?.dataUrl || customPanel3ImageUrl) score += 15;
+    if (showCaptions) score += 10;
+    if (showLogoCta) score += 5;
+    if (includeBgm) score += 10;
+    return Math.min(100, score);
+  }, [panelMap, panelMedia, customPanel3ImageUrl, showCaptions, showLogoCta, includeBgm]);
+
+  const suggestedHashtags =
+    project.tiktokPack?.hashtags?.trim() ||
+    '#fypmalaysia #tiktokmalaysia #ceritakita #kucingcomel #lawakmalaysia #tipshidup #usahawanmalaysia #aplikasimalaysia';
+  const suggestedCaption =
+    project.tiktokPack?.captionBm?.trim() ||
+    `Tonton sampai habis! 😱 Cuba ${project.appName || 'app pintar kami'} secara PERCUMA di ${(project.targetDomain || project.targetUrl || 'fzhab.online').replace(/^https?:\/\//i, '')}`;
+
+  function applyCapCutTemplate(tpl: 'cat_viral' | 'family_warm' | 'app_fast') {
+    if (tpl === 'cat_viral') {
+      setTrimSeconds({ 1: 7, 2: 7, 3: 8, 4: 7 });
+      setTransition('zoom');
+      setVoiceMode('character_only');
+      setBgmVolume(0.18);
+      setShowCaptions(true);
+      setShowLogoCta(true);
+    } else if (tpl === 'family_warm') {
+      setTrimSeconds({ 1: 9, 2: 9, 3: 9, 4: 9 });
+      setTransition('fade');
+      setVoiceMode('both');
+      setBgmVolume(0.22);
+      setShowCaptions(true);
+      setShowLogoCta(true);
+    } else {
+      setTrimSeconds({ 1: 5, 2: 5, 3: 10, 4: 5 });
+      setTransition('slide');
+      setVoiceMode('tts_only');
+      setBgmVolume(0.2);
+      setShowCaptions(true);
+      setShowLogoCta(true);
+    }
+  }
 
   const readyClips = clipOrder.filter((n) =>
     Boolean(
@@ -515,6 +559,72 @@ export function CapCutTimelineEditor({
                 ? `Eksport 1 Video (${exportRes})`
                 : `Export 1 Video (${exportRes})`}
           </button>
+        </div>
+      </div>
+
+      {/* Templat 1-Klik + Skor Viral AI + Cadangan Hashtag & Waktu Pos Malaysia */}
+      <div className="mt-4 grid gap-3 md:grid-cols-3">
+        <div className="rounded-xl border border-violet-200 bg-violet-50/50 p-3 dark:border-violet-900/50 dark:bg-violet-950/20">
+          <p className="text-[11px] font-bold text-violet-800 dark:text-violet-300">
+            ⚡ Templat 1-Klik CapCut
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => applyCapCutTemplate('cat_viral')}
+              className="rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 border border-violet-200 hover:bg-violet-100 dark:bg-slate-900 dark:text-slate-200 dark:border-violet-800"
+            >
+              🐱 Kucing Viral
+            </button>
+            <button
+              type="button"
+              onClick={() => applyCapCutTemplate('family_warm')}
+              className="rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 border border-violet-200 hover:bg-violet-100 dark:bg-slate-900 dark:text-slate-200 dark:border-violet-800"
+            >
+              👨‍👩‍👧 Keluarga
+            </button>
+            <button
+              type="button"
+              onClick={() => applyCapCutTemplate('app_fast')}
+              className="rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 border border-violet-200 hover:bg-violet-100 dark:bg-slate-900 dark:text-slate-200 dark:border-violet-800"
+            >
+              📱 Promo Pantas
+            </button>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-sky-200 bg-sky-50/50 p-3 dark:border-sky-900/50 dark:bg-sky-950/20">
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-bold text-sky-800 dark:text-sky-300">📊 Skor Viral AI</p>
+            <span className="rounded bg-sky-600 px-2 py-0.5 font-mono text-xs font-bold text-white">
+              {viralScore}/100
+            </span>
+          </div>
+          <p className="mt-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+            ⏰ Waktu Pos FYP Malaysia: <b>7:30 PG</b> · <b>12:30 TGH</b> · <b>8:30 MLM</b>
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-3 dark:border-amber-900/50 dark:bg-amber-950/20">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-bold text-amber-800 dark:text-amber-300">
+              #️⃣ Cadangan Kapsyen &amp; Hashtag FYP
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard?.writeText(`${suggestedCaption}\n\n${suggestedHashtags}`);
+                setCopiedPack(true);
+                setTimeout(() => setCopiedPack(false), 1800);
+              }}
+              className="rounded bg-amber-600 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-amber-700"
+            >
+              {copiedPack ? '✓ Disalin!' : 'Salin Semua'}
+            </button>
+          </div>
+          <p className="mt-1 line-clamp-2 text-[10px] text-slate-600 dark:text-slate-300">
+            {suggestedHashtags}
+          </p>
         </div>
       </div>
 
