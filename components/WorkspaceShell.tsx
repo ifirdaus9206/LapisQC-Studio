@@ -434,12 +434,22 @@ export function WorkspaceShell() {
   async function handleCreateNewProject() {
     if (!user) return;
     const projectId = `proj_${Date.now()}`;
+    const hasMorningGlow = projects.some((p) =>
+      String(p.targetDomain || '').toLowerCase().includes('morningglowai.fzhab.online')
+    );
     const newProj: Omit<ProjectRecord, 'id'> = {
       ownerId: user.uid,
-      appName: lang === 'bm' ? 'Projek Baharu' : 'New Project',
-      targetUrl: '',
-      targetDomain: '',
-      brandTagline: '',
+      appName: hasMorningGlow
+        ? lang === 'bm'
+          ? 'Projek Baharu'
+          : 'New Project'
+        : 'Morning Glow AI (Cahaya Pagi)',
+      targetUrl: hasMorningGlow ? '' : 'https://morningglowai.fzhab.online',
+      targetDomain: hasMorningGlow ? '' : 'morningglowai.fzhab.online',
+      brandTagline: hasMorningGlow
+        ? ''
+        : 'Pembantu Pagi & Keluarga AI · Bersama FZ (fzhab.online)',
+      androidPackageName: hasMorningGlow ? '' : 'online.fzhab.morningglowai',
       languageMode: 'both',
       selectedStyle: 'cinematic',
       aspectRatio: '9:16',
@@ -447,7 +457,7 @@ export function WorkspaceShell() {
       viralCategory: 'cat',
       selectedIdeaSummary: '',
       screenshotCount: 0,
-      hasLogo: false,
+      hasLogo: !hasMorningGlow,
       gateQcApproved: false,
       gateImagesApproved: false,
       playTestTargetTesters: 12,
