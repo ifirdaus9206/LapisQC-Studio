@@ -1512,6 +1512,7 @@ export function AuditQcView({
       <AutoFixAgentPanel
         project={project}
         qcItems={qcItems}
+        auditing={auditing}
         lang={lang}
         onRerunAudit={() => onRunAudit('all')}
       />

@@ -17,6 +17,7 @@ import { ProjectRecord, QcItemRecord, UiLang } from '@/lib/types';
 interface AutoFixAgentPanelProps {
   project: ProjectRecord;
   qcItems: QcItemRecord[];
+  auditing?: boolean;
   lang: UiLang;
   onRerunAudit: () => Promise<void>;
 }
@@ -42,6 +43,7 @@ function guessGithubRepo(domainOrUrl: string): string {
 export function AutoFixAgentPanel({
   project,
   qcItems,
+  auditing = false,
   lang,
   onRerunAudit,
 }: AutoFixAgentPanelProps) {
@@ -60,6 +62,7 @@ export function AutoFixAgentPanel({
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [preview, setPreview] = useState<PreviewPatch | null>(null);
   const [committing, setCommitting] = useState(false);
+  const [rerunning, setRerunning] = useState(false);
   const [commitResult, setCommitResult] = useState<{ commitSha: string; commitUrl: string } | null>(
     null
   );
@@ -325,11 +328,23 @@ export function AutoFixAgentPanel({
                 </a>
                 <button
                   type="button"
-                  onClick={onRerunAudit}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 text-xs font-semibold text-white hover:bg-blue-700"
+                  disabled={auditing || rerunning}
+                  onClick={async () => {
+                    setRerunning(true);
+                    try {
+                      await onRerunAudit();
+                    } finally {
+                      setRerunning(false);
+                    }
+                  }}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
                 >
-                  <RefreshCw className="h-4 w-4" />
-                  <span>Jalankan Audit Semula</span>
+                  <RefreshCw className={`h-4 w-4 ${auditing || rerunning ? 'animate-spin' : ''}`} />
+                  <span>
+                    {auditing || rerunning
+                      ? 'Sedang Audit Semula...'
+                      : 'Jalankan Audit Semula'}
+                  </span>
                 </button>
               </>
             )}
