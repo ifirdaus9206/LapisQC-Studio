@@ -163,6 +163,9 @@ export function QcCodeFixPanel({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Gagal menyemak fail GitHub.');
+      if (typeof data.filePath === 'string' && data.filePath) {
+        setFileOverrides((prev) => ({ ...prev, [s.issueId]: data.filePath }));
+      }
       setPreviews((prev) => ({ ...prev, [s.issueId]: data as GithubPreviewPatch }));
     } catch (err) {
       setGithubErrors((prev) => ({

@@ -7,16 +7,29 @@ export const maxDuration = 60;
 const repoPattern = /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/;
 const filePathPattern = /^[a-zA-Z0-9_./-]{1,200}$/;
 
+function normalizeRequestedPath(rawPath: string): string {
+  const firstToken = rawPath
+    .split(/[,\s(]+/)
+    .map((t) => t.trim())
+    .find((t) => t.length > 0 && !t.startsWith('http'));
+  return (firstToken || rawPath)
+    .replace(/^\.?\//, '')
+    .replace(/[^a-zA-Z0-9_./-]/g, '')
+    .slice(0, 200);
+}
+
 const previewSchema = z.object({
   mode: z.literal('preview'),
   repo: z.string().regex(repoPattern, 'Format repo mesti seperti ifirdaus9206/morning-glow-ai'),
   branch: z.string().min(1).max(60).default('main'),
   filePath: z
     .string()
-    .regex(filePathPattern, 'Laluan fail tidak sah')
-    .refine((p) => !p.includes('..') && !p.startsWith('/'), 'Laluan fail tidak dibenarkan'),
+    .min(1)
+    .max(240)
+    .transform(normalizeRequestedPath)
+    .refine((p) => p.length > 0 && !p.includes('..') && !p.startsWith('/'), 'Laluan fail tidak dibenarkan'),
   issueTitle: z.string().min(2).max(300),
-  fixInstructions: z.string().min(2).max(2000),
+  fixInstructions: z.string().min(2).max(4000),
 });
 
 const commitSchema = z.object({
@@ -50,11 +63,104 @@ async function fetchGithubFile(repo: string, filePath: string, branch: string, t
   };
   if (!res.ok || !data.content || !data.sha) {
     throw new Error(
-      data.message || `Fail "${filePath}" tidak dijumpai dalam repositori ${repo} (${branch}).`
+      `Fail "${filePath}" tidak dijumpai dalam repositori ${repo} (${branch}).`
     );
   }
   const decoded = Buffer.from(data.content.replace(/\n/g, ''), 'base64').toString('utf-8');
   return { content: decoded, sha: data.sha };
+}
+
+async function listRepoCodeFiles(repo: string, branch: string, token: string): Promise<string[]> {
+  const url = `https://api.github.com/repos/${repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`;
+  const res = await fetch(url, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'LapisQC-AutoFixAgent/1.0',
+    },
+    cache: 'no-store',
+  });
+  if (!res.ok) return [];
+  const data = (await res.json().catch(() => ({}))) as {
+    tree?: Array<{ path?: string; type?: string }>;
+  };
+  const validExt = /\.(ts|tsx|js|jsx|mjs|cjs|json|css|html|rules)$/i;
+  return (data.tree || [])
+    .filter(
+      (item) =>
+        item.type === 'blob' &&
+        typeof item.path === 'string' &&
+        validExt.test(item.path) &&
+        !item.path.includes('node_modules/') &&
+        !item.path.includes('.next/') &&
+        !item.path.endsWith('package-lock.json')
+    )
+    .map((item) => item.path as string)
+    .slice(0, 180);
+}
+
+async function resolveGithubFileWithAutoFallback(
+  repo: string,
+  requestedPath: string,
+  branch: string,
+  issueTitle: string,
+  fixInstructions: string,
+  token: string
+): Promise<{ resolvedPath: string; content: string; sha: string }> {
+  // 1. Try exact requested path first
+  try {
+    const exact = await fetchGithubFile(repo, requestedPath, branch, token);
+    return { resolvedPath: requestedPath, ...exact };
+  } catch {
+    // Continue to smart auto-resolution from real GitHub tree
+  }
+
+  const allFiles = await listRepoCodeFiles(repo, branch, token);
+  if (allFiles.length === 0) {
+    throw new Error(
+      `Repositori "${repo}" (${branch}) tidak dapat dicapai atau tiada fail kod ditemui.`
+    );
+  }
+
+  // 2. Try direct heuristic match (src/ prefix, without src/, or same filename)
+  const baseName = requestedPath.split('/').pop()?.toLowerCase() || '';
+  const candidates = [
+    `src/${requestedPath}`,
+    requestedPath.replace(/^src\//, ''),
+    ...allFiles.filter((f) => f.toLowerCase().endsWith(`/${baseName}`) || f.toLowerCase() === baseName),
+  ];
+  for (const cand of candidates) {
+    if (allFiles.includes(cand)) {
+      const hit = await fetchGithubFile(repo, cand, branch, token);
+      return { resolvedPath: cand, ...hit };
+    }
+  }
+
+  // 3. Let Gemini pick the single best REAL existing file from the repo tree
+  const pickRes = await ai.models.generateContent({
+    model: 'gemini-3.5-flash-lite',
+    contents: `Pilih SATU laluan fail SEBENAR yang paling tepat daripada senarai fail repositori di bawah untuk membaiki isu QC ini.
+FAIL CADANGAN ASAL (tidak wujud): ${requestedPath}
+ISU QC: ${issueTitle}
+ARAHAN: ${fixInstructions.slice(0, 800)}
+
+SENARAI FAIL SEBENAR DALAM REPOSITORI:
+${allFiles.join('\n')}
+
+Pulangkan HANYA JSON: {"bestFilePath": "laluan/tepat/dari/senarai"}`,
+    config: { responseMimeType: 'application/json', maxOutputTokens: 200 },
+  });
+  const picked = extractJsonFromText<{ bestFilePath?: string }>(pickRes.text);
+  const chosen =
+    picked.bestFilePath && allFiles.includes(picked.bestFilePath)
+      ? picked.bestFilePath
+      : allFiles.find((f) => f.includes('next.config')) ||
+        allFiles.find((f) => f.endsWith('page.tsx')) ||
+        allFiles[0];
+
+  const found = await fetchGithubFile(repo, chosen, branch, token);
+  return { resolvedPath: chosen, ...found };
 }
 
 export async function POST(req: NextRequest) {
@@ -71,12 +177,19 @@ export async function POST(req: NextRequest) {
 
     if (raw?.mode === 'preview') {
       const body = previewSchema.parse(raw);
-      const { content, sha } = await fetchGithubFile(body.repo, body.filePath, body.branch, token);
+      const { resolvedPath, content, sha } = await resolveGithubFileWithAutoFallback(
+        body.repo,
+        body.filePath,
+        body.branch,
+        body.issueTitle,
+        body.fixInstructions,
+        token
+      );
 
       const prompt = `Anda ialah jurutera perisian kanan Next.js/React/TypeScript.
 Tugas anda: Hasilkan SATU pembetulan kod pembedahan (surgical edit) untuk menyelesaikan isu QC berikut TANPA membuang atau merosakkan sebarang persediaan asal Firebase, Supabase, CSS, atau ciri sedia ada.
 
-FAIL SASARAN: ${body.filePath}
+FAIL SASARAN SEBENAR: ${resolvedPath}
 ISU QC: ${body.issueTitle}
 ARAHAN PEMBETULAN: ${body.fixInstructions}
 
@@ -128,7 +241,7 @@ SYARAT KETAT:
 
       return NextResponse.json({
         ok: true,
-        filePath: body.filePath,
+        filePath: resolvedPath,
         fileSha: sha,
         summaryBm: parsed.summaryBm || 'Pembetulan kod sedia untuk disemak dan dihantar ke GitHub.',
         commitMessage: parsed.commitMessage || `fix(qc): ${body.issueTitle.slice(0, 60)}`,
