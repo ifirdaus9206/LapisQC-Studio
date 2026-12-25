@@ -577,16 +577,43 @@ export function WorkspaceShell() {
     setAuditing(true);
     setAuditError(null);
     try {
+      // Auto-tangkap 6 tangkap layar aplikasi secara automatik jika ruangan tangkap layar masih kosong!
+      let activeShots = screenshots;
+      const cleanUrl = safeStr(activeProject.targetUrl).trim();
+      if (activeShots.length === 0 && cleanUrl) {
+        try {
+          const brandRes = await fetch('/api/brand/auto-fetch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              targetUrl: cleanUrl,
+              targetDomain: safeStr(activeProject.targetDomain).trim(),
+              appName: safeStr(activeProject.appName).trim(),
+            }),
+          });
+          if (brandRes.ok) {
+            const brandData = await brandRes.json();
+            if (brandData.logo && !logo) setLogo(brandData.logo);
+            if (Array.isArray(brandData.appScreenshots) && brandData.appScreenshots.length > 0) {
+              activeShots = brandData.appScreenshots.slice(0, 6);
+              setScreenshots(activeShots);
+            }
+          }
+        } catch {
+          // teruskan audit walaupun tangkap layar gagal
+        }
+      }
+
       const res = await fetch('/api/audit/run', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          targetUrl: safeStr(activeProject.targetUrl).trim(),
+          targetUrl: cleanUrl,
           appName: safeStr(activeProject.appName).trim(),
           targetDomain: safeStr(activeProject.targetDomain).trim(),
           notes: extraNotes.trim(),
           layerFilter,
-          screenshots: screenshots.map((s) => ({
+          screenshots: activeShots.map((s) => ({
             mimeType: s.mimeType,
             dataBase64: s.dataBase64,
           })),
