@@ -162,6 +162,11 @@ interface LiveProbeDiagnostics {
   hasViewportMeta: boolean;
   hasManifest: boolean;
   hasOpenGraph: boolean;
+  hasPrivacyLink: boolean;
+  hasDeleteAccountLink: boolean;
+  hasTermsLink: boolean;
+  hasOfflineLink: boolean;
+  hasTouchTarget48: boolean;
   securityHeadersPresent: string[];
   missingSecurityHeaders: string[];
   pageTitle: string;
@@ -195,6 +200,11 @@ async function probeTargetArchitecture(rawUrl: string): Promise<LiveProbeDiagnos
     hasViewportMeta: false,
     hasManifest: false,
     hasOpenGraph: false,
+    hasPrivacyLink: false,
+    hasDeleteAccountLink: false,
+    hasTermsLink: false,
+    hasOfflineLink: false,
+    hasTouchTarget48: false,
     securityHeadersPresent: [],
     missingSecurityHeaders: [...KEY_SECURITY_HEADERS],
     pageTitle: '',
@@ -299,6 +309,11 @@ async function probeTargetArchitecture(rawUrl: string): Promise<LiveProbeDiagnos
       base.hasViewportMeta = /<meta[^>]+name=["']viewport["']/i.test(html);
       base.hasManifest = /<link[^>]+rel=["']manifest["']/i.test(html);
       base.hasOpenGraph = /<meta[^>]+property=["']og:/i.test(html);
+      base.hasPrivacyLink = /href=["'][^"']*\/privacy\b/i.test(html);
+      base.hasDeleteAccountLink = /href=["'][^"']*\/delete-account\b/i.test(html);
+      base.hasTermsLink = /href=["'][^"']*\/terms\b/i.test(html);
+      base.hasOfflineLink = /href=["'][^"']*\/offline\b/i.test(html);
+      base.hasTouchTarget48 = /min-h-\[(?:44|48)px\]/i.test(html);
 
       if (html.includes('/_next/')) stackSet.add('Next.js');
       if (html.includes('__NEXT_DATA__') || html.includes('__next_f')) stackSet.add('React / Next.js');
@@ -319,7 +334,7 @@ async function probeTargetArchitecture(rawUrl: string): Promise<LiveProbeDiagnos
       const scriptTags = html.match(/<script\b[^>]*>/gi) || [];
       base.inlineScriptCount = scriptTags.filter((t) => !/\bsrc\s*=/i.test(t)).length;
       base.renderBlockingScripts = scriptTags.filter(
-        (t) => /\bsrc\s*=/i.test(t) && !/\b(async|defer|type\s*=\s*["']module["'])/i.test(t)
+        (t) => /\bsrc\s*=/i.test(t) && !/\b(async|defer|nomodule|type\s*=\s*["']module["'])/i.test(t)
       ).length;
       if (base.httpsEnabled) {
         base.mixedContentCount = (html.match(/(?:src|href)\s*=\s*["']http:\/\//gi) || []).length;
@@ -393,10 +408,14 @@ LIVE SERVER ARCHITECTURE PROBE TELEMETRY (use these real observed facts!):
 - Mobile Viewport Meta: ${probe.hasViewportMeta ? 'Present' : 'Missing or SPA-only'}
 - PWA Manifest: ${probe.hasManifest ? 'Present' : 'Missing'}
 - OpenGraph Meta Tags: ${probe.hasOpenGraph ? 'Present' : 'Missing'}
+- Verified Play Store & Legal Links in HTML: Privacy Policy (/privacy)=${probe.hasPrivacyLink ? 'PRESENT' : 'MISSING'} | Delete Account (/delete-account)=${probe.hasDeleteAccountLink ? 'PRESENT' : 'MISSING'} | Terms (/terms)=${probe.hasTermsLink ? 'PRESENT' : 'MISSING'} | Offline Fallback (/offline)=${probe.hasOfflineLink ? 'PRESENT' : 'MISSING'}
+- Mobile 44px/48px Tap Target Classes in HTML: ${probe.hasTouchTarget48 ? 'PRESENT' : 'Not detected'}
 - Forms Detected: ${probe.formsCount} | Links Detected: ${probe.linksCount} | Images Missing Alt: ${probe.imagesWithoutAlt}
 - Security Headers Present: ${probe.securityHeadersPresent.join(', ') || 'None'}
 - Missing Key Security Headers: ${probe.missingSecurityHeaders.join(', ') || 'None'}
 - Probe Note: ${probe.probeNote}
+
+STRICT ACCURACY RULE: Do NOT fabricate "critical" or "visual_issue" defects for items already verified as PRESENT/PASS in the live probe above (for example: if /privacy and /delete-account are PRESENT, if Render-Blocking Scripts is 0, if all 6 security headers are present, or if 44px/48px tap targets are PRESENT). Only use "critical" or "visual_issue" for real, verified failures; use "suggestion" or "medium" for optional enhancements or manual Play Console steps (like 12-tester closed testing).
 
 ${scopeLine}
 
