@@ -1,0 +1,232 @@
+import { NextResponse } from 'next/server';
+import { ai, extractJsonFromText, isSafeHttpUrl } from '@/lib/gemini';
+
+export const maxDuration = 30;
+
+function normalizeTargetUrl(rawUrl?: string, rawDomain?: string): string | null {
+  const candidate = (rawUrl || rawDomain || '').trim();
+  if (!candidate) return null;
+  const withProto = /^https?:\/\//i.test(candidate) ? candidate : `https://${candidate}`;
+  if (!isSafeHttpUrl(withProto)) return null;
+  return withProto;
+}
+
+function resolveAbsUrl(baseUrl: string, maybeRel: string): string | null {
+  try {
+    const abs = new URL(maybeRel, baseUrl).toString();
+    return isSafeHttpUrl(abs) ? abs : null;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchImageAsBase64(url: string): Promise<{
+  mimeType: string;
+  dataBase64: string;
+  previewUrl: string;
+  name: string;
+} | null> {
+  try {
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'LapisQC-BrandFetcher/1.0' },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return null;
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
+    if (!ct.startsWith('image/')) return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.byteLength < 500 || buf.byteLength > 4_000_000) return null;
+    const mimeType = ct.split(';')[0].trim() || 'image/png';
+    const dataBase64 = buf.toString('base64');
+    const urlPath = new URL(url).pathname.split('/').pop() || 'app-logo.png';
+    return {
+      mimeType,
+      dataBase64,
+      previewUrl: `data:${mimeType};base64,${dataBase64}`,
+      name: urlPath,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    const body = (await req.json()) as {
+      targetUrl?: string;
+      targetDomain?: string;
+      appName?: string;
+    };
+    const fullUrl = normalizeTargetUrl(body.targetUrl, body.targetDomain);
+    if (!fullUrl) {
+      return NextResponse.json(
+        { error: 'Sila masukkan pautan atau domain aplikasi yang sah (contoh: https://morningglowai.fzhab.online).' },
+        { status: 400 }
+      );
+    }
+
+    const origin = new URL(fullUrl).origin;
+    const hostname = new URL(fullUrl).hostname;
+
+    let html = '';
+    try {
+      const pageRes = await fetch(fullUrl, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; LapisQC/1.0)' },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (pageRes.ok) {
+        html = await pageRes.text();
+      }
+    } catch {
+      html = '';
+    }
+
+    // 1. Kumpul calon URL logo berkualiti tinggi (manifest -> pwa-512 -> icon-512 -> logo-fz -> apple-touch-icon -> og:image -> favicon)
+    const candidateUrls: string[] = [];
+
+    // Semak manifest.webmanifest / manifest.json
+    const manifestMatch = html.match(/<link[^>]+rel=["']manifest["'][^>]+href=["']([^"']+)["']/i);
+    const manifestUrls = [
+      ...(manifestMatch?.[1] ? [resolveAbsUrl(fullUrl, manifestMatch[1])] : []),
+      `${origin}/manifest.webmanifest`,
+      `${origin}/manifest.json`,
+    ].filter(Boolean) as string[];
+
+    for (const mUrl of manifestUrls) {
+      try {
+        const mRes = await fetch(mUrl, { signal: AbortSignal.timeout(5000) });
+        if (!mRes.ok) continue;
+        const mJson = (await mRes.json()) as { icons?: Array<{ src?: string; sizes?: string }> };
+        if (Array.isArray(mJson.icons)) {
+          const sorted = [...mJson.icons].sort((a, b) => {
+            const sa = parseInt(String(a.sizes || '0'), 10) || 0;
+            const sb = parseInt(String(b.sizes || '0'), 10) || 0;
+            return sb - sa;
+          });
+          for (const ic of sorted) {
+            if (ic.src) {
+              const abs = resolveAbsUrl(origin, ic.src);
+              if (abs) candidateUrls.push(abs);
+            }
+          }
+          break;
+        }
+      } catch {
+        // try next manifest
+      }
+    }
+
+    // Calon langsung berkualiti tinggi
+    candidateUrls.push(
+      `${origin}/logo-fz.png`,
+      `${origin}/pwa-512x512.png`,
+      `${origin}/icon-512.png`,
+      `${origin}/apple-touch-icon.png`,
+      `${origin}/pwa-192x192.png`,
+      `${origin}/icon-192.png`
+    );
+
+    // Ekstrak link icon & og:image dari HTML
+    const iconMatches = html.matchAll(/<link[^>]+rel=["'][^"']*icon[^"']*["'][^>]+href=["']([^"']+)["']/gi);
+    for (const m of iconMatches) {
+      const abs = resolveAbsUrl(fullUrl, m[1]);
+      if (abs) candidateUrls.push(abs);
+    }
+    const ogMatch = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i);
+    if (ogMatch?.[1]) {
+      const abs = resolveAbsUrl(fullUrl, ogMatch[1]);
+      if (abs) candidateUrls.push(abs);
+    }
+    candidateUrls.push(`${origin}/favicon.ico`);
+
+    let logo: {
+      id: string;
+      name: string;
+      mimeType: string;
+      dataBase64: string;
+      previewUrl: string;
+      sourceUrl: string;
+    } | null = null;
+
+    const seen = new Set<string>();
+    for (const url of candidateUrls) {
+      if (seen.has(url)) continue;
+      seen.add(url);
+      const fetched = await fetchImageAsBase64(url);
+      if (fetched) {
+        logo = {
+          id: `auto_logo_${Date.now()}`,
+          ...fetched,
+          sourceUrl: url,
+        };
+        break;
+      }
+    }
+
+    // 2. Ekstrak teks laman web & guna AI pilih tetapan terbaik (tagline, gaya visual, cara cuba app untuk Panel 3!)
+    const pageTitle = html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]?.trim() || '';
+    const metaDesc =
+      html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i)?.[1]?.trim() || '';
+    const plainText = html
+      .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 2200);
+
+    let aiAutofill = {
+      appName: body.appName?.trim() || pageTitle.split(/[—–|-]/)[0]?.trim() || hostname,
+      brandTagline: metaDesc.slice(0, 140) || `Aplikasi pintar ${hostname} — cuba percuma sekarang!`,
+      selectedStyle: 'cinematic' as 'cinematic' | '3d' | 'photo' | 'comic',
+      howToTryPanel3Bm: `Buka ${hostname}, cuba ciri utama secara percuma di skrin utama, dan lihat hasil pintar dalam beberapa saat.`,
+    };
+
+    try {
+      const prompt = `Anda ialah pakar penjenamaan & pengarah iklan TikTok Malaysia.
+Kaji maklumat laman web aplikasi ini dan PILIH tetapan paling menarik perhatian untuk pengguna (supaya pengguna tidak perlu pening memilih):
+
+URL: ${fullUrl}
+Domain: ${hostname}
+Tajuk Laman: ${pageTitle || '(tiada)'}
+Penerangan Meta: ${metaDesc || '(tiada)'}
+Petikan Kandungan: ${plainText || '(tiada)'}
+
+Pulangkan HANYA JSON sah tanpa markdown:
+{
+  "appName": "Nama ringkas & kemas aplikasi (maks 40 aksara)",
+  "brandTagline": "Tagline Bahasa Malaysia pendek yang paling menarik perhatian (maks 90 aksara)",
+  "selectedStyle": "Pilih SATU terbaik daripada: cinematic | 3d | photo | comic",
+  "howToTryPanel3Bm": "Arahan jelas 2 ayat Bahasa Malaysia untuk Video Panel 3 (Imej 3) tentang cara paling menarik & mudah untuk penonton mencuba aplikasi ini di ${hostname} secara percuma."
+}`;
+
+      const res = await ai.models.generateContent({
+        model: 'gemini-3.5-flash-lite',
+        contents: prompt,
+        config: { responseMimeType: 'application/json', maxOutputTokens: 500 },
+      });
+      const parsed = extractJsonFromText<Partial<typeof aiAutofill>>(res.text);
+      const validStyles = new Set(['cinematic', '3d', 'photo', 'comic']);
+      if (parsed.appName) aiAutofill.appName = String(parsed.appName).slice(0, 60);
+      if (parsed.brandTagline) aiAutofill.brandTagline = String(parsed.brandTagline).slice(0, 140);
+      if (parsed.selectedStyle && validStyles.has(parsed.selectedStyle)) {
+        aiAutofill.selectedStyle = parsed.selectedStyle;
+      }
+      if (parsed.howToTryPanel3Bm) {
+        aiAutofill.howToTryPanel3Bm = String(parsed.howToTryPanel3Bm).slice(0, 500);
+      }
+    } catch {
+      // guna fallback bersih
+    }
+
+    return NextResponse.json({
+      targetUrl: fullUrl,
+      targetDomain: hostname,
+      logo,
+      ...aiAutofill,
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : 'Gagal auto-cari logo & maklumat aplikasi.' },
+      { status: 500 }
+    );
+  }
+}

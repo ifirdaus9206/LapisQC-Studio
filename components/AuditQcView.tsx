@@ -148,6 +148,81 @@ export function AuditQcView({
   const [codeFixError, setCodeFixError] = useState<string | null>(null);
   const codeFixSectionRef = useRef<HTMLDivElement | null>(null);
 
+  const [autoFetchingBrand, setAutoFetchingBrand] = useState(false);
+  const [autoBrandMsg, setAutoBrandMsg] = useState<string | null>(null);
+  const lastAutoFetchedRef = useRef<string>('');
+
+  async function handleAutoFetchBrand(force = false) {
+    const rawUrl = String(project.targetUrl || '').trim();
+    const rawDom = String(project.targetDomain || '').trim();
+    const lookupKey = (rawUrl || rawDom).toLowerCase();
+    if (!lookupKey || (!force && lastAutoFetchedRef.current === lookupKey)) return;
+    if (!lookupKey.includes('.')) return;
+
+    lastAutoFetchedRef.current = lookupKey;
+    setAutoFetchingBrand(true);
+    setAutoBrandMsg(null);
+    try {
+      const res = await fetch('/api/brand/auto-fetch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          targetUrl: rawUrl,
+          targetDomain: rawDom,
+          appName: project.appName,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal auto-cari maklumat app.');
+
+      if (data.logo) {
+        onChangeLogo(data.logo);
+      }
+
+      const isDefaultName =
+        !project.appName?.trim() ||
+        project.appName.trim() === 'Projek Baharu' ||
+        project.appName.trim() === 'New Project';
+
+      onUpdateProjectDraft({
+        ...(isDefaultName && data.appName ? { appName: data.appName } : {}),
+        ...(data.targetUrl && !rawUrl ? { targetUrl: data.targetUrl } : {}),
+        ...(data.targetDomain ? { targetDomain: data.targetDomain } : {}),
+        ...(data.brandTagline && (force || !project.brandTagline?.trim())
+          ? { brandTagline: data.brandTagline }
+          : {}),
+        ...(data.selectedStyle ? { selectedStyle: data.selectedStyle } : {}),
+        ...(data.logo ? { hasLogo: true } : {}),
+      });
+
+      if (data.howToTryPanel3Bm && (force || !extraNotes.trim())) {
+        onChangeExtraNotes(data.howToTryPanel3Bm);
+      }
+
+      setAutoBrandMsg(
+        lang === 'bm'
+          ? `✅ Auto-isi siap! ${data.logo ? 'Logo rasmi app (Imej 3 & Penutup), ' : ''}tagline menarik, gaya terbaik (${data.selectedStyle || 'cinematic'}) & panduan cara cuba Video Imej 3 sudah diisi automatik.`
+          : `✅ Auto-filled! ${data.logo ? 'Official app logo (Panel 3 & Outro), ' : ''}tagline, best style (${data.selectedStyle || 'cinematic'}) & Panel 3 try-it guide populated.`
+      );
+    } catch (err) {
+      setAutoBrandMsg(
+        lang === 'bm'
+          ? `⚠️ ${err instanceof Error ? err.message : 'Gagal auto-cari logo.'}`
+          : `⚠️ ${err instanceof Error ? err.message : 'Failed to auto-fetch brand.'}`
+      );
+    } finally {
+      setAutoFetchingBrand(false);
+    }
+  }
+
+  React.useEffect(() => {
+    const hasDomain = Boolean(String(project.targetUrl || project.targetDomain || '').includes('.'));
+    if (hasDomain && !logo && !autoFetchingBrand) {
+      void handleAutoFetchBrand(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project.id]);
+
   async function handleRunCodeFixAnalysis(targetIssues?: QcItemRecord[]) {
     const selected = (targetIssues && targetIssues.length > 0 ? targetIssues : qcItems).slice(0, 12);
     if (selected.length === 0) return;
@@ -359,6 +434,7 @@ export function AuditQcView({
               maxLength={500}
               value={project.targetUrl}
               onChange={(e) => onUpdateProjectDraft({ targetUrl: e.target.value })}
+              onBlur={() => void handleAutoFetchBrand(false)}
               placeholder="https://example.com"
               className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition-colors focus:border-[#2563EB] dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
             />
@@ -373,6 +449,7 @@ export function AuditQcView({
               maxLength={200}
               value={project.targetDomain}
               onChange={(e) => onUpdateProjectDraft({ targetDomain: e.target.value })}
+              onBlur={() => void handleAutoFetchBrand(false)}
               placeholder="https://domain-anda.com"
               className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition-colors focus:border-[#2563EB] dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
             />
@@ -439,7 +516,25 @@ export function AuditQcView({
                   className="hidden"
                 />
               </label>
+              <button
+                type="button"
+                disabled={autoFetchingBrand || !String(project.targetUrl || project.targetDomain || '').includes('.')}
+                onClick={() => void handleAutoFetchBrand(true)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 disabled:opacity-50 whitespace-nowrap"
+              >
+                {autoFetchingBrand ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" />
+                )}
+                {lang === 'bm' ? 'Auto-Cari Logo & Isi AI' : 'Auto-Fetch Logo & AI Fill'}
+              </button>
             </div>
+            {autoBrandMsg && (
+              <p className="mt-2 text-[11px] leading-relaxed text-emerald-700 dark:text-emerald-400">
+                {autoBrandMsg}
+              </p>
+            )}
           </div>
 
           <div className="md:col-span-2">
