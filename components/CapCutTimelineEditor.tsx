@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
   Download,
+  Edit3,
   Film,
   Loader2,
   Mic,
@@ -14,7 +15,9 @@ import {
   Sparkles,
   Tag,
   Type,
+  Upload,
   Volume2,
+  X,
 } from 'lucide-react';
 import { AspectRatioId, ProjectRecord, SessionUploadedImage, StoryPanelRecord, UiLang } from '@/lib/types';
 import { triggerDownload } from '@/lib/mediaClient';
@@ -22,6 +25,7 @@ import { PanelMediaAsset } from './ImageStudioView';
 
 type TransitionKind = 'fade' | 'zoom' | 'slide' | 'none';
 type ExportResolution = '720p' | '1080p';
+type VoiceMode = 'character_only' | 'tts_only' | 'both';
 
 interface CapCutTimelineEditorProps {
   project: ProjectRecord;
@@ -143,11 +147,17 @@ export function CapCutTimelineEditor({
   });
   const [transition, setTransition] = useState<TransitionKind>('fade');
   const [exportRes, setExportRes] = useState<ExportResolution>(finalVideoResolution ?? '720p');
+  const [voiceMode, setVoiceMode] = useState<VoiceMode>('both');
   const [showCaptions, setShowCaptions] = useState(true);
   const [showLogoCta, setShowLogoCta] = useState(true);
-  const [includeTts, setIncludeTts] = useState(true);
   const [includeBgm, setIncludeBgm] = useState(true);
   const [bgmVolume, setBgmVolume] = useState(0.2);
+
+  // Kawalan Edit Pantas Video 3 (Promosi App) terus dari garis masa
+  const [editingPanel3, setEditingPanel3] = useState(false);
+  const [customPanel3Caption, setCustomPanel3Caption] = useState('');
+  const [customPanel3ImageUrl, setCustomPanel3ImageUrl] = useState<string | null>(null);
+  const panel3FileRef = useRef<HTMLInputElement | null>(null);
 
   const [exporting, setExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
@@ -160,7 +170,11 @@ export function CapCutTimelineEditor({
     return map;
   }, [panels]);
 
-  const readyClips = clipOrder.filter((n) => Boolean(panelMedia[n]?.videoUrl || panelMedia[n]?.dataUrl));
+  const readyClips = clipOrder.filter((n) =>
+    Boolean(
+      (n === 3 && customPanel3ImageUrl) || panelMedia[n]?.videoUrl || panelMedia[n]?.dataUrl
+    )
+  );
   const totalTimelineSec = clipOrder.reduce((acc, n) => acc + (trimSeconds[n] || 8), 0);
 
   function moveClip(index: number, dir: -1 | 1) {
@@ -175,6 +189,18 @@ export function CapCutTimelineEditor({
     });
   }
 
+  function handlePanel3Upload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setCustomPanel3ImageUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
   async function handleExportCombinedVideo() {
     if (readyClips.length === 0) return;
     setExporting(true);
@@ -182,8 +208,8 @@ export function CapCutTimelineEditor({
     setExportProgress(2);
     setExportStatus(
       lang === 'bm'
-        ? 'Menyediakan kanvas HD & trek audio (suara + muzik)...'
-        : 'Preparing HD canvas & audio tracks (voice + music)...'
+        ? 'Menyediakan kanvas & trek audio mengikut pilihan anda...'
+        : 'Preparing canvas & selected audio tracks...'
     );
 
     let audioCtx: AudioContext | null = null;
@@ -202,11 +228,13 @@ export function CapCutTimelineEditor({
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('Canvas 2D tidak disokong pada pelayar ini.');
 
-      // Mix audio tracks: clip native audio (lip-sync) + optional TTS + auto-ducked BGM
       audioCtx = new AudioContext();
       const dest = audioCtx.createMediaStreamDestination();
 
-      // Load optional BGM track
+      const useClipVoice = voiceMode === 'character_only' || voiceMode === 'both';
+      const useTtsVoice = voiceMode === 'tts_only' || voiceMode === 'both';
+
+      // Muzik Latar (Auto-Ducking)
       let bgmEl: HTMLAudioElement | null = null;
       if (includeBgm && bgmUrl) {
         bgmEl = document.createElement('audio');
@@ -215,15 +243,14 @@ export function CapCutTimelineEditor({
         bgmEl.loop = true;
         const bgmSrc = audioCtx.createMediaElementSource(bgmEl);
         const bgmGain = audioCtx.createGain();
-        // Auto-ducking: paras lembut 20% supaya suara watak kekal jelas
         bgmGain.gain.value = bgmVolume;
         bgmSrc.connect(bgmGain).connect(dest);
         tempAudioEls.push(bgmEl);
       }
 
-      // Load optional BM TTS track
+      // Suara Pembaca BM (TTS)
       let ttsEl: HTMLAudioElement | null = null;
-      if (includeTts && ttsBmUrl) {
+      if (useTtsVoice && ttsBmUrl) {
         ttsEl = document.createElement('audio');
         ttsEl.src = ttsBmUrl;
         ttsEl.crossOrigin = 'anonymous';
@@ -234,7 +261,6 @@ export function CapCutTimelineEditor({
         tempAudioEls.push(ttsEl);
       }
 
-      // Preload logo if enabled
       let logoImg: HTMLImageElement | null = null;
       if (showLogoCta && logo?.previewUrl) {
         try {
@@ -300,24 +326,28 @@ export function CapCutTimelineEditor({
         let videoEl: HTMLVideoElement | null = null;
         let fallbackImg: HTMLImageElement | null = null;
 
-        if (asset?.videoUrl) {
+        // Jika pengguna muat naik gambar khas untuk Video 3, guna gambar itu!
+        if (panelNum === 3 && customPanel3ImageUrl) {
+          fallbackImg = await loadImg(customPanel3ImageUrl);
+        } else if (asset?.videoUrl) {
           videoEl = document.createElement('video');
           videoEl.src = asset.videoUrl;
           videoEl.crossOrigin = 'anonymous';
           videoEl.playsInline = true;
-          videoEl.muted = false;
+          videoEl.muted = !useClipVoice;
           await new Promise<void>((resolve) => {
             videoEl!.onloadeddata = () => resolve();
             videoEl!.onerror = () => resolve();
           });
-          // Route clip's native lip-sync speech into mixed audio stream
-          try {
-            const vidAudioSrc = audioCtx.createMediaElementSource(videoEl);
-            const vidGain = audioCtx.createGain();
-            vidGain.gain.value = 1.0;
-            vidAudioSrc.connect(vidGain).connect(dest);
-          } catch {
-            // video may have no audio track
+          if (useClipVoice) {
+            try {
+              const vidAudioSrc = audioCtx.createMediaElementSource(videoEl);
+              const vidGain = audioCtx.createGain();
+              vidGain.gain.value = 1.0;
+              vidAudioSrc.connect(vidGain).connect(dest);
+            } catch {
+              // ignore if no audio track
+            }
           }
           void videoEl.play().catch(() => {});
         } else if (asset?.dataUrl) {
@@ -326,7 +356,10 @@ export function CapCutTimelineEditor({
 
         const clipStart = performance.now();
         const durationMs = clipSec * 1000;
-        const captionText = panel?.onScreenTextBm || panel?.captionBm || '';
+        const captionText =
+          panelNum === 3 && customPanel3Caption.trim()
+            ? customPanel3Caption.trim()
+            : panel?.onScreenTextBm || panel?.captionBm || '';
 
         await new Promise<void>((resolve) => {
           function drawFrame() {
@@ -336,7 +369,6 @@ export function CapCutTimelineEditor({
             ctx!.fillStyle = '#09142B';
             ctx!.fillRect(0, 0, width, height);
 
-            // Transition math (first 450ms)
             const transT = Math.min(1, elapsed / 450);
             ctx!.save();
             if (transition === 'fade') {
@@ -357,12 +389,10 @@ export function CapCutTimelineEditor({
             }
             ctx!.restore();
 
-            // Trek 4: Kapsyen BM gaya TikTok
             if (showCaptions && captionText) {
               drawCaptionOverlay(ctx!, captionText, width, height);
             }
 
-            // Trek 5: Logo Bersama FZ & CTA Domain pada Babak 3 & 4
             if (showLogoCta && (panelNum === 3 || panelNum === 4)) {
               const badgeH = Math.round(height * 0.055);
               const pad = Math.round(width * 0.04);
@@ -432,26 +462,26 @@ export function CapCutTimelineEditor({
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <span className="inline-flex items-center gap-1 rounded-md bg-violet-50 px-2 py-0.5 font-mono text-[11px] font-bold text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">
             <Sparkles className="h-3 w-3" />
-            {lang === 'bm' ? 'EDITOR GARIS MASA GAYA CAPCUT (5 TREK)' : 'CAPCUT-STYLE 5-TRACK TIMELINE EDITOR'}
+            {lang === 'bm' ? 'EDITOR CAPCUT MELINTANG (----) · MESRA TELEFON' : 'CAPCUT HORIZONTAL TIMELINE (----) · MOBILE READY'}
           </span>
           <h3 className="mt-1.5 text-base font-semibold text-slate-900 dark:text-slate-100">
             {lang === 'bm'
-              ? 'Gabung 4 Video + Suara + Muzik + Kapsyen + Logo Jadi 1 Fail Lengkap'
-              : 'Merge 4 Videos + Voice + Music + Captions + Logo into 1 Complete File'}
+              ? 'Garis Masa Video, Suara & Muzik (Leret Kiri ↔ Kanan)'
+              : 'Horizontal Video, Voice & Music Timeline (Swipe Left ↔ Right)'}
           </h3>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             {lang === 'bm'
-              ? `Jumlah tempoh garis masa: ${totalTimelineSec}s · Susun semula klip, pilih peralihan, dan eksport 720p atau 1080p terus.`
-              : `Total timeline duration: ${totalTimelineSec}s · Reorder clips, pick transitions, and export in 720p or 1080p.`}
+              ? `Jumlah tempoh: ${totalTimelineSec}s · Pilih mod suara, edit Video 3 jika perlu, kemudian tekan Eksport 1 Video.`
+              : `Total length: ${totalTimelineSec}s · Pick voice mode, edit Video 3 if needed, then tap Export 1 Video.`}
           </p>
         </div>
 
-        {/* Pilihan Kualiti Eksport 720p / 1080p */}
+        {/* Pilihan Kualiti 720p / 1080p + Butang Eksport */}
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
             {(['720p', '1080p'] as ExportResolution[]).map((res) => (
@@ -459,13 +489,13 @@ export function CapCutTimelineEditor({
                 key={res}
                 type="button"
                 onClick={() => setExportRes(res)}
-                className={`rounded-md px-3 py-1 font-mono text-xs font-semibold transition-colors ${
+                className={`min-h-[38px] rounded-md px-3 py-1 font-mono text-xs font-semibold transition-colors ${
                   exportRes === res
                     ? 'bg-[#2563EB] text-white shadow-sm'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
                 }`}
               >
-                {res} {res === '720p' ? (lang === 'bm' ? '(Ringan)' : '(Light)') : '(HD)'}
+                {res}
               </button>
             ))}
           </div>
@@ -474,7 +504,7 @@ export function CapCutTimelineEditor({
             type="button"
             disabled={exporting || readyClips.length === 0}
             onClick={handleExportCombinedVideo}
-            className="inline-flex h-10 items-center gap-2 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50 whitespace-nowrap"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50 whitespace-nowrap"
           >
             {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Film className="h-4 w-4" />}
             {exporting
@@ -488,117 +518,185 @@ export function CapCutTimelineEditor({
         </div>
       </div>
 
-      {/* 5-Track Visual Timeline */}
-      <div className="mt-5 space-y-2.5 rounded-xl border border-slate-200 bg-slate-950 p-4 text-xs text-slate-200 dark:border-slate-800">
-        {/* Trek 1: Video Clips (Reorderable + Trim) */}
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="flex w-28 shrink-0 items-center gap-1.5 font-semibold text-sky-400">
-            <Film className="h-3.5 w-3.5" />
-            <span>Trek 1 · Video</span>
-          </div>
-          <div className="grid flex-1 grid-cols-2 gap-2 sm:grid-cols-4">
-            {clipOrder.map((panelNum, idx) => {
-              const asset = panelMedia[panelNum];
-              const hasVid = Boolean(asset?.videoUrl);
-              const hasImg = Boolean(asset?.dataUrl);
-              return (
-                <div
-                  key={panelNum}
-                  className={`rounded-lg border p-2 ${
-                    hasVid
-                      ? 'border-sky-500/50 bg-sky-950/50'
-                      : hasImg
-                        ? 'border-amber-500/40 bg-amber-950/30'
-                        : 'border-slate-800 bg-slate-900/60 opacity-60'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="font-mono text-[11px] font-bold text-white">
-                      Babak {panelNum} {panelNum === 3 ? '(App)' : ''}
-                    </span>
-                    <div className="flex items-center gap-0.5">
-                      <button
-                        type="button"
-                        disabled={idx === 0}
-                        onClick={() => moveClip(idx, -1)}
-                        aria-label="Alih ke kiri"
-                        className="rounded p-0.5 text-slate-400 hover:bg-slate-800 hover:text-white disabled:opacity-30"
-                      >
-                        <ArrowLeft className="h-3 w-3" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={idx === clipOrder.length - 1}
-                        onClick={() => moveClip(idx, 1)}
-                        aria-label="Alih ke kanan"
-                        className="rounded p-0.5 text-slate-400 hover:bg-slate-800 hover:text-white disabled:opacity-30"
-                      >
-                        <ArrowRight className="h-3 w-3" />
-                      </button>
-                    </div>
-                  </div>
-                  <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] text-slate-400">
-                    <span>{hasVid ? 'MP4 Siap' : hasImg ? 'Imej' : 'Belum'}</span>
-                    <label className="inline-flex items-center gap-1 font-mono text-sky-300">
-                      <input
-                        type="number"
-                        min={3}
-                        max={15}
-                        value={trimSeconds[panelNum] || 8}
-                        onChange={(e) =>
-                          setTrimSeconds((prev) => ({
-                            ...prev,
-                            [panelNum]: Math.max(3, Math.min(15, Number(e.target.value) || 8)),
-                          }))
-                        }
-                        className="w-10 rounded bg-slate-900 px-1 py-0.5 text-center text-[11px] text-white outline-none"
-                      />
-                      s
-                    </label>
+      {/* Pilihan Mod Suara (3 Butang Besar Mesra Telefon) */}
+      <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 dark:border-emerald-900/50 dark:bg-emerald-950/20">
+        <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+          <Mic className="h-3.5 w-3.5" />
+          <span>{lang === 'bm' ? 'Pilih Mod Suara Untuk Video Akhir:' : 'Select Voice Mode for Final Video:'}</span>
+        </p>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          {(
+            [
+              {
+                id: 'character_only' as const,
+                label: '🗣️ Watak Bercakap Sahaja',
+                desc: 'Guna audio lip-sync asal dari watak dalam video',
+              },
+              {
+                id: 'tts_only' as const,
+                label: '🎙️ Suara Pembaca BM (TTS)',
+                desc: 'Suara pembaca BM yang jelas (audio klip disenyapkan)',
+              },
+              {
+                id: 'both' as const,
+                label: '🔊 Kedua-duanya',
+                desc: 'Gabung suara watak + suara pembaca BM serentak',
+              },
+            ] as const
+          ).map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setVoiceMode(opt.id)}
+              className={`min-h-[48px] rounded-lg border px-3 py-2 text-left transition-all ${
+                voiceMode === opt.id
+                  ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm'
+                  : 'border-slate-200 bg-white text-slate-800 hover:border-emerald-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+              }`}
+            >
+              <div className="text-xs font-bold">{opt.label}</div>
+              <div
+                className={`mt-0.5 text-[10px] ${
+                  voiceMode === opt.id ? 'text-emerald-100' : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                {opt.desc}
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* GARIS MASA MELINTANG GAYA CAPCUT (----) — LERET KIRI ↔ KANAN */}
+      <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950 p-3.5 text-xs text-slate-200">
+        <div className="mb-2 flex items-center justify-between text-[11px] text-slate-400">
+          <span className="font-mono font-semibold text-sky-400">🎬 TREK VIDEO (Leret ← ---- →)</span>
+          <span className="font-mono">00:00 ──── 00:{String(totalTimelineSec).padStart(2, '0')}</span>
+        </div>
+
+        {/* Horizontal Scrollable Filmstrip (NEVER vertical stack!) */}
+        <div className="flex flex-nowrap gap-2.5 overflow-x-auto pb-2 snap-x">
+          {clipOrder.map((panelNum, idx) => {
+            const asset = panelMedia[panelNum];
+            const thumb = panelNum === 3 && customPanel3ImageUrl ? customPanel3ImageUrl : asset?.dataUrl;
+            const hasVid = Boolean(asset?.videoUrl);
+            const isAppPromo = panelNum === 3;
+
+            return (
+              <div
+                key={panelNum}
+                className={`w-[185px] shrink-0 snap-start rounded-xl border p-2.5 ${
+                  isAppPromo
+                    ? 'border-amber-400/70 bg-amber-950/30'
+                    : hasVid
+                      ? 'border-sky-500/60 bg-sky-950/40'
+                      : 'border-slate-800 bg-slate-900/70'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-mono text-[11px] font-bold text-white">
+                    {idx + 1}. Babak {panelNum} {isAppPromo ? '📱' : ''}
+                  </span>
+                  <div className="flex items-center gap-0.5">
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => moveClip(idx, -1)}
+                      aria-label="Alih ke kiri"
+                      className="rounded bg-slate-800 p-1 text-slate-300 hover:bg-slate-700 disabled:opacity-30"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === clipOrder.length - 1}
+                      onClick={() => moveClip(idx, 1)}
+                      aria-label="Alih ke kanan"
+                      className="rounded bg-slate-800 p-1 text-slate-300 hover:bg-slate-700 disabled:opacity-30"
+                    >
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
-              );
-            })}
-          </div>
+
+                {/* Thumbnail Preview */}
+                <div className="mt-2 h-24 w-full overflow-hidden rounded-lg bg-slate-900">
+                  {thumb ? (
+                    <img src={thumb} alt={`Babak ${panelNum}`} className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-[10px] text-slate-500">
+                      Tiada imej lagi
+                    </div>
+                  )}
+                </div>
+
+                {/* Tempoh & Butang Edit Video 3 */}
+                <div className="mt-2 flex items-center justify-between gap-1">
+                  <span className="text-[10px] text-slate-400">
+                    {hasVid ? 'MP4 ✓' : thumb ? 'Imej ✓' : 'Kosong'}
+                  </span>
+                  <label className="inline-flex items-center gap-1 font-mono text-[11px] text-sky-300">
+                    <input
+                      type="number"
+                      min={3}
+                      max={15}
+                      value={trimSeconds[panelNum] || 8}
+                      onChange={(e) =>
+                        setTrimSeconds((prev) => ({
+                          ...prev,
+                          [panelNum]: Math.max(3, Math.min(15, Number(e.target.value) || 8)),
+                        }))
+                      }
+                      className="w-11 rounded bg-slate-900 px-1 py-0.5 text-center text-white outline-none"
+                    />
+                    s
+                  </label>
+                </div>
+
+                {isAppPromo && (
+                  <button
+                    type="button"
+                    onClick={() => setEditingPanel3((v) => !v)}
+                    className="mt-2 inline-flex min-h-[34px] w-full items-center justify-center gap-1 rounded-lg bg-amber-500 px-2 text-[11px] font-bold text-slate-950 hover:bg-amber-400"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                    <span>{editingPanel3 ? 'Tutup Edit' : 'Tambah / Edit Video 3'}</span>
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </div>
 
-        {/* Trek 2: Suara Watak / TTS */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/30 bg-emerald-950/30 px-3 py-2">
-          <div className="flex items-center gap-2 font-semibold text-emerald-300">
-            <Mic className="h-3.5 w-3.5" />
-            <span>Trek 2 · Suara Watak &amp; TTS BM</span>
-          </div>
-          <label className="inline-flex cursor-pointer items-center gap-2 text-[11px] text-slate-300">
-            <input
-              type="checkbox"
-              checked={includeTts}
-              onChange={(e) => setIncludeTts(e.target.checked)}
-              className="rounded"
-            />
-            <span>
-              {ttsBmUrl
-                ? 'Suara BM siap dimasukkan'
-                : 'Guna audio lip-sync asal watak (jana TTS di atas jika perlu)'}
+        {/* Bar Melintang Trek 2 (Suara), Trek 3 (Muzik), Trek 4 & 5 */}
+        <div className="mt-2.5 space-y-2 border-t border-slate-800 pt-2.5">
+          {/* Trek 2: Bar Suara Melintang */}
+          <div className="flex items-center justify-between gap-2 rounded-lg bg-emerald-950/60 px-3 py-2 border border-emerald-500/30">
+            <span className="font-semibold text-emerald-300 whitespace-nowrap">🗣 Suara</span>
+            <div className="h-2 flex-1 rounded-full bg-emerald-500/40" />
+            <span className="font-mono text-[10px] text-emerald-200 whitespace-nowrap">
+              {voiceMode === 'character_only'
+                ? 'Watak Sahaja'
+                : voiceMode === 'tts_only'
+                  ? ttsBmUrl
+                    ? 'TTS BM ✓'
+                    : 'Jana TTS dulu'
+                  : 'Watak + TTS'}
             </span>
-          </label>
-        </div>
-
-        {/* Trek 3: Muzik Latar (Auto-Ducking) */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-950/30 px-3 py-2">
-          <div className="flex items-center gap-2 font-semibold text-amber-300">
-            <Music className="h-3.5 w-3.5" />
-            <span>Trek 3 · Muzik Latar (Auto-Perlahan)</span>
           </div>
-          <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-300">
-            <label className="inline-flex cursor-pointer items-center gap-1.5">
+
+          {/* Trek 3: Bar Muzik Melintang + Volume */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-950/50 px-3 py-2 border border-amber-500/30">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-amber-300">
               <input
                 type="checkbox"
                 checked={includeBgm}
                 onChange={(e) => setIncludeBgm(e.target.checked)}
               />
-              <span>{bgmUrl ? 'Muzik sedia' : 'Belum jana muzik'}</span>
+              <Music className="h-3.5 w-3.5" />
+              <span>Muzik {bgmUrl ? '✓' : '(Belum)'}</span>
             </label>
-            <div className="inline-flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               <Volume2 className="h-3.5 w-3.5 text-amber-300" />
               <input
                 type="range"
@@ -606,55 +704,107 @@ export function CapCutTimelineEditor({
                 max={50}
                 value={Math.round(bgmVolume * 100)}
                 onChange={(e) => setBgmVolume(Number(e.target.value) / 100)}
-                className="w-20 accent-amber-400"
+                className="w-24 accent-amber-400"
               />
-              <span className="font-mono text-amber-300">{Math.round(bgmVolume * 100)}%</span>
+              <span className="font-mono text-[11px] text-amber-200">{Math.round(bgmVolume * 100)}%</span>
+            </div>
+          </div>
+
+          {/* Trek 4 & 5: Kapsyen + Logo + Peralihan */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-900/90 px-3 py-2 border border-slate-800 text-[11px]">
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={showCaptions}
+                  onChange={(e) => setShowCaptions(e.target.checked)}
+                />
+                <Type className="h-3.5 w-3.5 text-pink-400" />
+                <span>Kapsyen BM</span>
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={showLogoCta}
+                  onChange={(e) => setShowLogoCta(e.target.checked)}
+                />
+                <Tag className="h-3.5 w-3.5 text-yellow-400" />
+                <span>Logo &amp; Domain</span>
+              </label>
+            </div>
+            <div className="flex items-center gap-1">
+              {(['fade', 'zoom', 'slide', 'none'] as TransitionKind[]).map((tr) => (
+                <button
+                  key={tr}
+                  type="button"
+                  onClick={() => setTransition(tr)}
+                  className={`rounded px-2 py-1 text-[10px] font-semibold ${
+                    transition === tr ? 'bg-violet-600 text-white' : 'bg-slate-800 text-slate-400'
+                  }`}
+                >
+                  {tr === 'fade' ? 'Pudar' : tr === 'zoom' ? 'Zoom' : tr === 'slide' ? 'Leret' : 'Tiada'}
+                </button>
+              ))}
             </div>
           </div>
         </div>
+      </div>
 
-        {/* Trek 4 & 5: Kapsyen TikTok, Logo CTA & Peralihan */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-900/70 px-3 py-2 text-[11px]">
-          <div className="flex flex-wrap items-center gap-4">
-            <label className="inline-flex cursor-pointer items-center gap-1.5 text-slate-200">
-              <input
-                type="checkbox"
-                checked={showCaptions}
-                onChange={(e) => setShowCaptions(e.target.checked)}
-              />
-              <Type className="h-3.5 w-3.5 text-pink-400" />
-              <span>Trek 4 · Kapsyen BM TikTok</span>
-            </label>
-            <label className="inline-flex cursor-pointer items-center gap-1.5 text-slate-200">
-              <input
-                type="checkbox"
-                checked={showLogoCta}
-                onChange={(e) => setShowLogoCta(e.target.checked)}
-              />
-              <Tag className="h-3.5 w-3.5 text-yellow-400" />
-              <span>Trek 5 · Logo &amp; CTA Domain</span>
-            </label>
+      {/* Kotak Tambah / Edit Pantas Untuk Video 3 (Promosi App) */}
+      {editingPanel3 && (
+        <div className="mt-4 rounded-xl border-2 border-amber-400 bg-amber-50/70 p-4 dark:bg-amber-950/30 space-y-3">
+          <div className="flex items-center justify-between">
+            <h4 className="text-sm font-bold text-amber-900 dark:text-amber-200">
+              ✏️ Tambah / Edit Video 3 (Promosi &amp; Cara Guna App)
+            </h4>
+            <button
+              type="button"
+              onClick={() => setEditingPanel3(false)}
+              className="rounded-lg p-1 text-amber-800 hover:bg-amber-200/60 dark:text-amber-300"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
-
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-400">Peralihan:</span>
-            {(['fade', 'zoom', 'slide', 'none'] as TransitionKind[]).map((tr) => (
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Teks Kapsyen / Cara Guna Pada Video 3:
+            </label>
+            <input
+              type="text"
+              value={customPanel3Caption}
+              onChange={(e) => setCustomPanel3Caption(e.target.value)}
+              placeholder="cth: Buka morningglowai.fzhab.online — tekan Mula Percuma sekarang!"
+              className="w-full min-h-[44px] rounded-lg border border-amber-300 bg-white px-3 text-sm text-slate-900 dark:border-amber-800 dark:bg-slate-900 dark:text-slate-100"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={panel3FileRef}
+              type="file"
+              accept="image/*"
+              onChange={handlePanel3Upload}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => panel3FileRef.current?.click()}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-amber-600 px-4 text-xs font-semibold text-white hover:bg-amber-700"
+            >
+              <Upload className="h-4 w-4" />
+              <span>Muat Naik Tangkap Layar App Sendiri (Video 3)</span>
+            </button>
+            {customPanel3ImageUrl && (
               <button
-                key={tr}
                 type="button"
-                onClick={() => setTransition(tr)}
-                className={`rounded px-2 py-0.5 text-[10px] font-semibold uppercase ${
-                  transition === tr
-                    ? 'bg-violet-600 text-white'
-                    : 'bg-slate-800 text-slate-400 hover:text-white'
-                }`}
+                onClick={() => setCustomPanel3ImageUrl(null)}
+                className="inline-flex min-h-[44px] items-center rounded-lg border border-amber-400 px-3 text-xs font-semibold text-amber-900 dark:text-amber-200"
               >
-                {tr === 'fade' ? 'Pudar' : tr === 'zoom' ? 'Zoom' : tr === 'slide' ? 'Leret' : 'Tiada'}
+                Guna Semula Video 3 Asal
               </button>
-            ))}
+            )}
           </div>
         </div>
-      </div>
+      )}
 
       {/* Progress / Result */}
       {exporting && (
@@ -691,8 +841,8 @@ export function CapCutTimelineEditor({
               <Play className="h-4 w-4" />
               <span>
                 {lang === 'bm'
-                  ? `Video Akhir Lengkap (${finalVideoResolution || exportRes}) — Ada Suara, Muzik, Kapsyen & Logo`
-                  : `Final Combined Video (${finalVideoResolution || exportRes}) — With Voice, Music, Captions & Logo`}
+                  ? `Video Akhir Lengkap (${finalVideoResolution || exportRes}) — Siap Muat Turun`
+                  : `Final Combined Video (${finalVideoResolution || exportRes}) — Ready to Download`}
               </span>
             </div>
             <button
@@ -703,9 +853,9 @@ export function CapCutTimelineEditor({
                   `${(project.appName || 'bersama-fz').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-lengkap-${finalVideoResolution || exportRes}.mp4`
                 )
               }
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-xs font-semibold text-white hover:bg-emerald-700"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700"
             >
-              <Download className="h-3.5 w-3.5" />
+              <Download className="h-4 w-4" />
               <span>{lang === 'bm' ? 'Muat Turun Video Lengkap' : 'Download Final Video'}</span>
             </button>
           </div>
