@@ -596,6 +596,19 @@ export function WorkspaceShell() {
       if (!res.ok) throw new Error(data.error || 'Audit failed.');
 
       const batch = writeBatch(db);
+      // Gantikan rekod audit lama bagi skop yang sama supaya jumlah isu TIDAK bertindih & berganda setiap kali audit semula!
+      const itemsToReplace = qcItems.filter((old) => {
+        if (layerFilter === 'all') return true;
+        if (layerFilter === 'perf_security') {
+          return old.layer === 'performance' || old.layer === 'security';
+        }
+        return old.layer === layerFilter;
+      });
+      for (const old of itemsToReplace) {
+        batch.delete(doc(db, 'projects', activeProject.id, 'qcItems', old.id));
+      }
+      const keptOldItems = qcItems.filter((old) => !itemsToReplace.some((r) => r.id === old.id));
+
       const newItems: QcItemRecord[] = [];
       const localNow = new Date();
       for (let i = 0; i < data.items.length; i++) {
@@ -624,7 +637,7 @@ export function WorkspaceShell() {
       }
       await batch.commit();
 
-      const merged = layerFilter === 'all' ? [...newItems, ...qcItems] : [...newItems, ...qcItems];
+      const merged = [...newItems, ...keptOldItems];
       setQcItems(merged);
       setAuditSummary({ bm: data.summaryBm || '', en: data.summaryEn || '' });
       setAuditSources(Array.isArray(data.sources) ? data.sources : []);

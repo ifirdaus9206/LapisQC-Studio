@@ -381,10 +381,10 @@ export async function POST(req: NextRequest) {
 
     const scopeLine =
       body.layerFilter === 'all'
-        ? 'Execute ALL 6 automated testing agent protocol stages (ux_beauty, functional, performance, security, content, playstore). Produce 12 to 16 concrete, exact, reproducible bilingual bug findings & corrections (at least 2 per layer) AND a complete 6-stage protocolStages execution report.'
+        ? 'Execute ALL 6 automated testing agent protocol stages (ux_beauty, functional, performance, security, content, playstore) and produce a complete 6-stage protocolStages execution report. For "items", report ONLY genuine remaining defects or high-value improvements (0 to 6 items max when the app passes all core checks cleanly — if a layer passes cleanly, return 0 items for it instead of inventing issues).'
         : body.layerFilter === 'perf_security'
-          ? 'Execute a DEEP AUTOMATED PERFORMANCE & SECURITY AUDIT focusing exclusively on "performance" and "security" layers. Produce 6 to 10 high-precision, reproducible bilingual findings (at least 3 for performance and 3 for security) grounded in real HTTP telemetry (TTFB latency, HTML payload weight, render-blocking scripts, compression/cache-control, missing HSTS/CSP/X-Frame-Options/Permissions-Policy, inline script XSS exposure, mixed content, input validation, and auth boundaries).'
-          : `Execute a deep re-test on the "${body.layerFilter}" layer and produce 3 to 4 concrete bilingual bug findings & required corrections plus protocol stage status.`;
+          ? 'Execute a DEEP AUTOMATED PERFORMANCE & SECURITY AUDIT focusing exclusively on "performance" and "security" layers. Report ONLY genuine remaining defects grounded in real HTTP telemetry (0 to 4 items max if all 6 security headers, HTTPS, Brotli, and 0 render-blocking scripts already pass).'
+          : `Execute a deep re-test on the "${body.layerFilter}" layer and report ONLY genuine remaining issues (0 to 3 items max; return 0 items if the layer passes cleanly) plus protocol stage status.`;
 
     inputBlocks.push({
       type: 'text',
