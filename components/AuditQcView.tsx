@@ -307,6 +307,31 @@ export function AuditQcView({
   );
   const canUnlockGate = hasCompletedAudit && blockersRemaining === 0;
 
+  const liveProtocolStages = useMemo(() => {
+    return protocolStages
+      .filter((stage) => stage.layer !== 'playstore')
+      .map((stage) => {
+        const openForLayer = appQcItems.filter(
+          (i) => i.layer === stage.layer && i.status !== 'fixed'
+        );
+        if (openForLayer.length === 0) {
+          return {
+            ...stage,
+            status: 'pass' as const,
+            failedChecks: 0,
+            passedChecks: stage.checksRun,
+          };
+        }
+        const hasCritical = openForLayer.some((i) => i.severity === 'critical');
+        return {
+          ...stage,
+          status: hasCritical ? ('fail' as const) : ('warn' as const),
+          failedChecks: openForLayer.length,
+          passedChecks: Math.max(0, stage.checksRun - openForLayer.length),
+        };
+      });
+  }, [protocolStages, appQcItems]);
+
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const list = appQcItems.filter((item) => {
@@ -686,7 +711,7 @@ export function AuditQcView({
       <TestingProtocolPanel
         auditing={auditing}
         architectureProfile={architectureProfile}
-        protocolStages={protocolStages}
+        protocolStages={liveProtocolStages}
         activeLayerFilter={layerFilter}
         lang={lang}
         onSelectLayer={setLayerFilter}
