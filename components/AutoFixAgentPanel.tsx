@@ -331,6 +331,9 @@ export function AutoFixAgentPanel({
                   disabled={auditing || rerunning}
                   onClick={async () => {
                     setRerunning(true);
+                    if (typeof window !== 'undefined') {
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
                     try {
                       await onRerunAudit();
                     } finally {
