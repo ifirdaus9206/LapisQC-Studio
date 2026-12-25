@@ -303,7 +303,7 @@ export function AuditQcView({
   const severityMetrics = useMemo(() => computeSeverityMetrics(appQcItems), [appQcItems]);
   const blockersRemaining = summary.criticalOpen + summary.visualOpen;
   const hasCompletedAudit = Boolean(
-    auditSummary?.bm || auditSummary?.en || auditProtocolStages.length > 0 || appQcItems.length > 0
+    auditSummary?.bm || auditSummary?.en || protocolStages.length > 0 || appQcItems.length > 0
   );
   const canUnlockGate = hasCompletedAudit && blockersRemaining === 0;
 
