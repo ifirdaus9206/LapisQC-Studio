@@ -43,11 +43,13 @@ interface PlayStoreTrackerViewProps {
   qcItems: QcItemRecord[];
   feedbackEntries: TesterFeedbackRecord[];
   isLiveSynced?: boolean;
+  auditingPlayStore?: boolean;
   lang: UiLang;
   onUpdateProjectSettings: (patch: Partial<ProjectRecord>) => Promise<void>;
   onSaveDay: (dayNumber: number, payload: Partial<PlayTestDayRecord>) => Promise<void>;
   onBulkSyncRoster: (testerNames: string[]) => Promise<void>;
   onReportBugToQc: (title: string, detail: string) => Promise<void>;
+  onRunPlayStoreAudit?: () => Promise<void>;
   onAddFeedback: (
     entry: Omit<TesterFeedbackRecord, 'id' | 'ownerId' | 'projectId' | 'createdAt' | 'updatedAt'>
   ) => Promise<void>;
@@ -87,11 +89,13 @@ export function PlayStoreTrackerView({
   qcItems,
   feedbackEntries,
   isLiveSynced = true,
+  auditingPlayStore = false,
   lang,
   onUpdateProjectSettings,
   onSaveDay,
   onBulkSyncRoster,
   onReportBugToQc,
+  onRunPlayStoreAudit,
   onAddFeedback,
   onToggleFeedbackResolved,
   onDeleteFeedback,
@@ -1275,6 +1279,86 @@ export function PlayStoreTrackerView({
         <pre className="mt-4 overflow-x-auto whitespace-pre-wrap rounded-lg border border-slate-200 bg-slate-50 p-3.5 font-mono text-xs leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
           {questionnaireReport}
         </pre>
+      </section>
+
+      {/* Ejen 6 · Audit Pematuhan Google Play Store (Dipindahkan khas ke Tab Google Play) */}
+      <section className="bento-card p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {lang === 'bm'
+                  ? 'Ejen 6 · Ujian Pematuhan Google Play Store'
+                  : 'Agent 6 · Google Play Store Compliance Audit'}
+              </h3>
+            </div>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              {lang === 'bm'
+                ? 'Semak Dasar Privasi, Padam Akaun, Data Safety, dan kesediaan ujian tertutup 12 penguji × 14 hari khas di sini.'
+                : 'Audit Privacy Policy, Account Deletion, Data Safety, and 12-tester × 14-day closed testing readiness right here.'}
+            </p>
+          </div>
+          {onRunPlayStoreAudit && (
+            <button
+              type="button"
+              disabled={auditingPlayStore}
+              onClick={() => void onRunPlayStoreAudit()}
+              className="inline-flex h-9 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50 whitespace-nowrap"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${auditingPlayStore ? 'animate-spin' : ''}`} />
+              {auditingPlayStore
+                ? lang === 'bm'
+                  ? 'Sedang Uji Ejen 6...'
+                  : 'Running Agent 6...'
+                : lang === 'bm'
+                  ? 'Jalankan Ujian Ejen 6 (Google Play)'
+                  : 'Run Agent 6 (Google Play Audit)'}
+            </button>
+          )}
+        </div>
+
+        {(() => {
+          const playItems = qcItems.filter((i) => i.layer === 'playstore' && i.status !== 'fixed');
+          if (playItems.length === 0) {
+            return (
+              <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-xs text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <span>
+                  {lang === 'bm'
+                    ? '0 isu terbuka Ejen 6! Pematuhan Google Play anda bersih — teruskan pengumpulan 12 penguji × 14 hari di atas.'
+                    : '0 open Agent 6 issues! Google Play compliance is clean — continue your 12-tester × 14-day tracking above.'}
+                </span>
+              </div>
+            );
+          }
+          return (
+            <div className="mt-4 space-y-2.5">
+              {playItems.map((item) => (
+                <div
+                  key={item.id}
+                  className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                      {lang === 'bm' ? item.titleBm : item.titleEn}
+                    </p>
+                    <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                      {item.severity}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                    {lang === 'bm' ? item.findingBm : item.findingEn}
+                  </p>
+                  <p className="mt-1.5 text-[11px] font-medium text-indigo-700 dark:text-indigo-300">
+                    {lang === 'bm' ? 'Langkah: ' : 'Fix: '}
+                    {lang === 'bm' ? item.fixStepsBm : item.fixStepsEn}
+                  </p>
+                </div>
+              ))}
+            </div>
+          );
+        })()}
       </section>
     </div>
   );

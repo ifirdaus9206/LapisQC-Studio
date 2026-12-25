@@ -298,17 +298,18 @@ export function AuditQcView({
     }
   }
 
-  const summary = useMemo(() => computeQcSummary(qcItems), [qcItems]);
-  const severityMetrics = useMemo(() => computeSeverityMetrics(qcItems), [qcItems]);
+  const appQcItems = useMemo(() => qcItems.filter((item) => item.layer !== 'playstore'), [qcItems]);
+  const summary = useMemo(() => computeQcSummary(appQcItems), [appQcItems]);
+  const severityMetrics = useMemo(() => computeSeverityMetrics(appQcItems), [appQcItems]);
   const blockersRemaining = summary.criticalOpen + summary.visualOpen;
   const hasCompletedAudit = Boolean(
-    auditSummary?.bm || auditSummary?.en || auditProtocolStages.length > 0 || qcItems.length > 0
+    auditSummary?.bm || auditSummary?.en || auditProtocolStages.length > 0 || appQcItems.length > 0
   );
   const canUnlockGate = hasCompletedAudit && blockersRemaining === 0;
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const list = qcItems.filter((item) => {
+    const list = appQcItems.filter((item) => {
       if (layerFilter !== 'all' && item.layer !== layerFilter) return false;
       if (severityFilter !== 'all' && item.severity !== severityFilter) return false;
       if (statusFilter !== 'all' && item.status !== statusFilter) return false;
@@ -830,7 +831,7 @@ export function AuditQcView({
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {QC_LAYERS.map((layer) => {
+          {QC_LAYERS.filter((layer) => layer.id !== 'playstore').map((layer) => {
             const m = severityMetrics.perLayer[layer.id];
             const active = layerFilter === layer.id;
             return (

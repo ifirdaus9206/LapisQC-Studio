@@ -381,7 +381,7 @@ export async function POST(req: NextRequest) {
 
     const scopeLine =
       body.layerFilter === 'all'
-        ? 'Execute ALL 6 automated testing agent protocol stages (ux_beauty, functional, performance, security, content, playstore) and produce a complete 6-stage protocolStages execution report. For "items", report ONLY genuine remaining defects or high-value improvements (0 to 6 items max when the app passes all core checks cleanly — if a layer passes cleanly, return 0 items for it instead of inventing issues).'
+        ? 'Execute the 5 core app testing agent protocol stages (ux_beauty, functional, performance, security, content) — DO NOT audit or emit any "playstore" layer issues here (Agent 6 Google Play lives exclusively in the dedicated Google Play tab). Report ONLY genuine remaining defects (0 to 5 items max; return 0 items if the app passes cleanly).'
         : body.layerFilter === 'perf_security'
           ? 'Execute a DEEP AUTOMATED PERFORMANCE & SECURITY AUDIT focusing exclusively on "performance" and "security" layers. Report ONLY genuine remaining defects grounded in real HTTP telemetry (0 to 4 items max if all 6 security headers, HTTPS, Brotli, and 0 render-blocking scripts already pass).'
           : `Execute a deep re-test on the "${body.layerFilter}" layer and report ONLY genuine remaining issues (0 to 3 items max; return 0 items if the layer passes cleanly) plus protocol stage status.`;
@@ -518,7 +518,12 @@ IMPORTANT: Return ONLY valid JSON matching this exact structure:
           evidence: clampStr(item.evidence, FIELD_LIMITS.evidence) || body.targetUrl,
         };
       })
-      .filter((item) => item.findingBm || item.findingEn);
+      .filter((item) => {
+        if (!item.findingBm && !item.findingEn) return false;
+        // Agent 6 (playstore) lives exclusively in Tab 2 (Google Play Store), never cluttering Tab 1 'all'
+        if (body.layerFilter === 'all' && item.layer === 'playstore') return false;
+        return true;
+      });
 
     // 0 items is a valid 100% PASS when the app has no real verified defects!
     const isCleanPass = sanitizedItems.length === 0;

@@ -2227,11 +2227,13 @@ export function WorkspaceShell() {
                         qcItems={qcItems}
                         feedbackEntries={testerFeedback}
                         isLiveSynced={playDaysLiveSynced}
+                        auditingPlayStore={auditing}
                         lang={lang}
                         onUpdateProjectSettings={persistProjectPatch}
                         onSaveDay={handleSavePlayTestDay}
                         onBulkSyncRoster={handleBulkSyncPlayTestDays}
                         onReportBugToQc={handleReportBugToQc}
+                        onRunPlayStoreAudit={() => handleRunAudit('playstore')}
                         onAddFeedback={handleAddTesterFeedback}
                         onToggleFeedbackResolved={handleToggleFeedbackResolved}
                         onDeleteFeedback={handleDeleteTesterFeedback}
