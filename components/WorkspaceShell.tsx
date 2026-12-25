@@ -34,6 +34,14 @@ import { db, logOut, signInWithGoogle } from '@/lib/firebase';
 import { handleFirestoreError, OperationType } from '@/lib/firestoreErrors';
 import { pick, UI_COPY } from '@/lib/i18n';
 import { composeRealAppPromoPanel3 } from '@/lib/panel3Composite';
+import {
+  clearProjectVault,
+  loadProjectVault,
+  saveFinalVideoToVault,
+  savePanelImageToVault,
+  savePanelVideoToVault,
+  saveProjectAudioToVault,
+} from '@/lib/mediaVault';
 import { downloadPlayStoreComplianceCsv } from '@/lib/csvReport';
 import {
   AspectRatioId,
@@ -126,6 +134,32 @@ export function WorkspaceShell() {
   const [screenshots, setScreenshots] = useState<SessionUploadedImage[]>([]);
   const [extraNotes, setExtraNotes] = useState('');
   const [panelMedia, setPanelMedia] = useState<Record<number, PanelMediaAsset>>({});
+  const [vaultBgmUrl, setVaultBgmUrl] = useState<string | null>(null);
+  const [vaultTtsBmUrl, setVaultTtsBmUrl] = useState<string | null>(null);
+  const [finalVideoUrl, setFinalVideoUrl] = useState<string | null>(null);
+  const [finalVideoResolution, setFinalVideoResolution] = useState<'720p' | '1080p'>('720p');
+  const [buildingSyncAll, setBuildingSyncAll] = useState(false);
+
+  // Fasa 1: Muat semula semua imej, video, suara, muzik & video akhir dari IndexedDB bila buka/refresh projek
+  useEffect(() => {
+    if (!activeProjectId) return;
+    let cancelled = false;
+    void loadProjectVault(activeProjectId).then((restored) => {
+      if (cancelled) return;
+      if (Object.keys(restored.panels).length > 0) {
+        setPanelMedia(restored.panels);
+      }
+      setVaultBgmUrl(restored.bgmUrl ?? null);
+      setVaultTtsBmUrl(restored.ttsBmUrl ?? null);
+      setFinalVideoUrl(restored.finalVideoUrl ?? null);
+      if (restored.finalVideoResolution) {
+        setFinalVideoResolution(restored.finalVideoResolution);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeProjectId]);
   const [ideas, setIdeas] = useState<ViralIdeaOption[]>([]);
 
   const [auditing, setAuditing] = useState(false);
@@ -1252,6 +1286,7 @@ export function WorkspaceShell() {
         ...prev,
         [panelNumber]: finalAsset,
       }));
+      void savePanelImageToVault(activeProject.id, panelNumber, finalAsset);
 
       await updateDoc(
         doc(db, 'projects', activeProject.id, 'storyPanels', `panel_${panelNumber}`),
@@ -1275,6 +1310,129 @@ export function WorkspaceShell() {
 
   async function handleGenerateAllImages() {
     await Promise.all(([1, 2, 3, 4] as const).map((n) => handleGenerateImage(n)));
+  }
+
+  async function handleBuildAllSyncMedia() {
+    if (!activeProject) return;
+    setBuildingSyncAll(true);
+    setVideoError(null);
+    try {
+      // 1. Jana klip video watak bercakap untuk babak yang belum ada video
+      for (const num of [1, 2, 3, 4] as const) {
+        if (panelMedia[num]?.dataBase64 && !panelMedia[num]?.videoUrl) {
+          await handleRenderVideo(num);
+        }
+      }
+
+      // 2. Jana Suara BM (TTS) + Muzik Latar secara serentak
+      const combinedBmScript = storyPanels
+        .slice()
+        .sort((a, b) => a.panelNumber - b.panelNumber)
+        .map((p) => p.voiceoverBm || p.captionBm || '')
+        .filter(Boolean)
+        .join(' ... ');
+
+      const musicPrompt = `Upbeat modern viral TikTok background music for ${activeProject.appName || 'Malaysian app'} story, warm rhythmic pop percussion, clean instrumental without vocals, friendly energetic mood for ages 12-50`;
+
+      await Promise.all([
+        combinedBmScript
+          ? fetch('/api/media/tts', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                text: combinedBmScript.slice(0, 1500),
+                voiceName: 'Kore',
+                language: 'bm',
+              }),
+            })
+              .then(async (r) => {
+                if (!r.ok) return;
+                const blob = await r.blob();
+                const url = URL.createObjectURL(blob);
+                setVaultTtsBmUrl(url);
+                await saveProjectAudioToVault(activeProject.id, { ttsBmBlob: blob });
+              })
+              .catch(() => {})
+          : Promise.resolve(),
+        fetch('/api/media/music', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            prompt: musicPrompt,
+            mode: 'clip_30s',
+          }),
+        })
+          .then(async (r) => {
+            if (!r.ok) return;
+            const blob = await r.blob();
+            const url = URL.createObjectURL(blob);
+            setVaultBgmUrl(url);
+            await saveProjectAudioToVault(activeProject.id, { bgmBlob: blob });
+          })
+          .catch(() => {}),
+      ]);
+
+      showToast(
+        lang === 'bm'
+          ? '⚡ Semua Video + Suara BM + Muzik Latar siap & disimpan!'
+          : '⚡ All Videos + Voice + Music generated & saved!'
+      );
+    } catch (err) {
+      setVideoError(err instanceof Error ? err.message : 'Gagal menjana media serentak.');
+    } finally {
+      setBuildingSyncAll(false);
+    }
+  }
+
+  async function handleExportedFinalVideo(
+    blob: Blob,
+    resolution: '720p' | '1080p',
+    mimeType: string
+  ) {
+    if (!activeProject) return;
+    const url = URL.createObjectURL(blob);
+    setFinalVideoUrl(url);
+    setFinalVideoResolution(resolution);
+    await saveFinalVideoToVault(activeProject.id, {
+      blob,
+      mimeType,
+      resolution,
+      createdAt: Date.now(),
+    });
+    showToast(
+      lang === 'bm'
+        ? `🎬 Video Akhir (${resolution}) berjaya disimpan ke Peti Hasil!`
+        : `🎬 Final Video (${resolution}) saved to Asset Vault!`
+    );
+  }
+
+  async function handleClearActiveVault() {
+    if (!activeProject) return;
+    await clearProjectVault(activeProject.id);
+    setPanelMedia({});
+    setVaultBgmUrl(null);
+    setVaultTtsBmUrl(null);
+    setFinalVideoUrl(null);
+    showToast(lang === 'bm' ? 'Cache media projek dikosongkan.' : 'Project media cache cleared.');
+  }
+
+  async function handleClearOldQcIssues() {
+    if (!activeProject || !user || qcItems.length === 0) return;
+    try {
+      const batch = writeBatch(db);
+      for (const item of qcItems) {
+        batch.delete(doc(db, 'projects', activeProject.id, 'qcItems', item.id));
+      }
+      await batch.commit();
+      setQcItems([]);
+      showToast(
+        lang === 'bm'
+          ? '🧹 Semua isu QC lama dikosongkan — sedia untuk audit bersih!'
+          : '🧹 Old QC issues cleared — ready for a clean audit!'
+      );
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `projects/${activeProject.id}/qcItems`);
+    }
   }
 
   async function handleApproveImagesGate() {
@@ -1316,6 +1474,7 @@ export function WorkspaceShell() {
         ...prev,
         [panelNumber]: { ...prev[panelNumber], videoUrl },
       }));
+      void savePanelVideoToVault(activeProject.id, panelNumber, blob);
       await updateDoc(
         doc(db, 'projects', activeProject.id, 'storyPanels', `panel_${panelNumber}`),
         {
@@ -1980,6 +2139,7 @@ export function WorkspaceShell() {
                         onUpdateQcItem={handleUpdateQcItem}
                         onAddManualQcItem={handleAddManualQcItem}
                         onDeleteQcItem={handleDeleteQcItem}
+                        onClearOldQcIssues={handleClearOldQcIssues}
                         onApproveGate={handleApproveQcGate}
                       />
                     ) : activeTab === 'playstore' ? (
@@ -2044,6 +2204,14 @@ export function WorkspaceShell() {
                         onApplyVoiceoverScripts={handleApplyVoiceoverScripts}
                         onRenderVideo={handleRenderVideo}
                         onRenderAllVideos={handleRenderAllVideos}
+                        bgmUrl={vaultBgmUrl}
+                        ttsBmUrl={vaultTtsBmUrl}
+                        finalVideoUrl={finalVideoUrl}
+                        finalVideoResolution={finalVideoResolution}
+                        buildingSyncAll={buildingSyncAll}
+                        onBuildAllSyncMedia={handleBuildAllSyncMedia}
+                        onExportedFinalVideo={handleExportedFinalVideo}
+                        onClearVault={handleClearActiveVault}
                       />
                     )}
                   </motion.div>

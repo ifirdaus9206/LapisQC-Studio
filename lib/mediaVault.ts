@@ -1,0 +1,220 @@
+'use client';
+
+/**
+ * Fasa 1: IndexedDB Media Vault
+ * Menyimpan imej 4 babak, klip video MP4, suara TTS, muzik latar, dan video akhir
+ * secara automatik mengikut projectId supaya TIDAK HILANG bila halaman di-refresh.
+ */
+
+const DB_NAME = 'lapisqc_media_vault_v1';
+const DB_VERSION = 1;
+const STORE_NAME = 'assets';
+
+export interface StoredPanelAsset {
+  dataUrl: string;
+  dataBase64: string;
+  mimeType: string;
+  videoBlob?: Blob;
+}
+
+export interface StoredProjectAudio {
+  bgmBlob?: Blob;
+  bgmModelUsed?: string;
+  ttsBmBlob?: Blob;
+  ttsEnBlob?: Blob;
+}
+
+export interface StoredFinalVideo {
+  blob: Blob;
+  mimeType: string;
+  resolution: '720p' | '1080p';
+  createdAt: number;
+}
+
+function openVaultDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error('IndexedDB unavailable'));
+      return;
+    }
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error('Failed to open IndexedDB'));
+  });
+}
+
+async function idbGet<T>(key: string): Promise<T | undefined> {
+  try {
+    const db = await openVaultDb();
+    return await new Promise<T | undefined>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).get(key);
+      req.onsuccess = () => resolve(req.result as T | undefined);
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    return undefined;
+  }
+}
+
+async function idbSet<T>(key: string, value: T): Promise<void> {
+  try {
+    const db = await openVaultDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).put(value, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    // Abaikan jika storan pelayar penuh atau mod privasi menyekat IndexedDB
+  }
+}
+
+async function idbDelete(key: string): Promise<void> {
+  try {
+    const db = await openVaultDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).delete(key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    // ignore
+  }
+}
+
+function panelKey(projectId: string, panelNumber: number) {
+  return `proj:${projectId}:panel:${panelNumber}`;
+}
+
+function audioKey(projectId: string) {
+  return `proj:${projectId}:audio`;
+}
+
+function finalVideoKey(projectId: string) {
+  return `proj:${projectId}:final_video`;
+}
+
+export async function savePanelImageToVault(
+  projectId: string,
+  panelNumber: 1 | 2 | 3 | 4,
+  asset: { dataUrl: string; dataBase64: string; mimeType: string }
+): Promise<void> {
+  const existing = await idbGet<StoredPanelAsset>(panelKey(projectId, panelNumber));
+  await idbSet<StoredPanelAsset>(panelKey(projectId, panelNumber), {
+    ...existing,
+    dataUrl: asset.dataUrl,
+    dataBase64: asset.dataBase64,
+    mimeType: asset.mimeType,
+  });
+}
+
+export async function savePanelVideoToVault(
+  projectId: string,
+  panelNumber: 1 | 2 | 3 | 4,
+  videoBlob: Blob
+): Promise<void> {
+  const existing = await idbGet<StoredPanelAsset>(panelKey(projectId, panelNumber));
+  if (!existing) return;
+  await idbSet<StoredPanelAsset>(panelKey(projectId, panelNumber), {
+    ...existing,
+    videoBlob,
+  });
+}
+
+export async function saveProjectAudioToVault(
+  projectId: string,
+  patch: Partial<StoredProjectAudio>
+): Promise<void> {
+  const existing = (await idbGet<StoredProjectAudio>(audioKey(projectId))) ?? {};
+  await idbSet<StoredProjectAudio>(audioKey(projectId), {
+    ...existing,
+    ...patch,
+  });
+}
+
+export async function saveFinalVideoToVault(
+  projectId: string,
+  video: StoredFinalVideo
+): Promise<void> {
+  await idbSet<StoredFinalVideo>(finalVideoKey(projectId), video);
+}
+
+export interface RestoredProjectVault {
+  panels: Record<
+    number,
+    { dataUrl: string; dataBase64: string; mimeType: string; videoUrl?: string; videoBlob?: Blob }
+  >;
+  bgmUrl?: string;
+  bgmBlob?: Blob;
+  bgmModelUsed?: string;
+  ttsBmUrl?: string;
+  ttsBmBlob?: Blob;
+  ttsEnUrl?: string;
+  ttsEnBlob?: Blob;
+  finalVideoUrl?: string;
+  finalVideoBlob?: Blob;
+  finalVideoResolution?: '720p' | '1080p';
+  finalVideoMimeType?: string;
+}
+
+export async function loadProjectVault(projectId: string): Promise<RestoredProjectVault> {
+  const panels: RestoredProjectVault['panels'] = {};
+  for (const n of [1, 2, 3, 4] as const) {
+    const stored = await idbGet<StoredPanelAsset>(panelKey(projectId, n));
+    if (stored?.dataUrl) {
+      panels[n] = {
+        dataUrl: stored.dataUrl,
+        dataBase64: stored.dataBase64,
+        mimeType: stored.mimeType,
+        ...(stored.videoBlob
+          ? { videoBlob: stored.videoBlob, videoUrl: URL.createObjectURL(stored.videoBlob) }
+          : {}),
+      };
+    }
+  }
+
+  const audio = await idbGet<StoredProjectAudio>(audioKey(projectId));
+  const finalVid = await idbGet<StoredFinalVideo>(finalVideoKey(projectId));
+
+  return {
+    panels,
+    ...(audio?.bgmBlob
+      ? { bgmBlob: audio.bgmBlob, bgmUrl: URL.createObjectURL(audio.bgmBlob) }
+      : {}),
+    ...(audio?.bgmModelUsed ? { bgmModelUsed: audio.bgmModelUsed } : {}),
+    ...(audio?.ttsBmBlob
+      ? { ttsBmBlob: audio.ttsBmBlob, ttsBmUrl: URL.createObjectURL(audio.ttsBmBlob) }
+      : {}),
+    ...(audio?.ttsEnBlob
+      ? { ttsEnBlob: audio.ttsEnBlob, ttsEnUrl: URL.createObjectURL(audio.ttsEnBlob) }
+      : {}),
+    ...(finalVid?.blob
+      ? {
+          finalVideoBlob: finalVid.blob,
+          finalVideoUrl: URL.createObjectURL(finalVid.blob),
+          finalVideoResolution: finalVid.resolution,
+          finalVideoMimeType: finalVid.mimeType,
+        }
+      : {}),
+  };
+}
+
+export async function clearProjectVault(projectId: string): Promise<void> {
+  await Promise.all([
+    idbDelete(panelKey(projectId, 1)),
+    idbDelete(panelKey(projectId, 2)),
+    idbDelete(panelKey(projectId, 3)),
+    idbDelete(panelKey(projectId, 4)),
+    idbDelete(audioKey(projectId)),
+    idbDelete(finalVideoKey(projectId)),
+  ]);
+}

@@ -35,6 +35,8 @@ import { pick, UI_COPY } from '@/lib/i18n';
 import { triggerDownload } from '@/lib/mediaClient';
 import { PanelMediaAsset } from './ImageStudioView';
 import { VideoAudioStudioPanel } from './VideoAudioStudioPanel';
+import { CapCutTimelineEditor } from './CapCutTimelineEditor';
+import { AssetVaultRack } from './AssetVaultRack';
 
 interface VideoStudioViewProps {
   project: ProjectRecord;
@@ -57,6 +59,14 @@ interface VideoStudioViewProps {
   ) => Promise<void>;
   onRenderVideo: (panelNumber: 1 | 2 | 3 | 4) => Promise<void>;
   onRenderAllVideos: () => Promise<void>;
+  bgmUrl?: string | null;
+  ttsBmUrl?: string | null;
+  finalVideoUrl?: string | null;
+  finalVideoResolution?: '720p' | '1080p';
+  buildingSyncAll?: boolean;
+  onBuildAllSyncMedia?: () => Promise<void>;
+  onExportedFinalVideo?: (blob: Blob, resolution: '720p' | '1080p', mimeType: string) => Promise<void>;
+  onClearVault?: () => Promise<void>;
 }
 
 export function VideoStudioView({
@@ -73,6 +83,14 @@ export function VideoStudioView({
   onApplyVoiceoverScripts,
   onRenderVideo,
   onRenderAllVideos,
+  bgmUrl,
+  ttsBmUrl,
+  finalVideoUrl,
+  finalVideoResolution,
+  buildingSyncAll,
+  onBuildAllSyncMedia,
+  onExportedFinalVideo,
+  onClearVault,
 }: VideoStudioViewProps) {
   const initialTotal = project.targetVideoDurationSeconds ?? 36;
   const initialDurations = useMemo<[number, number, number, number]>(() => {
@@ -256,19 +274,42 @@ export function VideoStudioView({
             </p>
           </div>
 
-          <button
-            type="button"
-            disabled={savingConfig}
-            onClick={handleSaveStudioConfig}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#2563EB] px-4 text-xs font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap"
-          >
-            {savingConfig ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Save className="h-3.5 w-3.5" />
+          <div className="flex flex-wrap items-center gap-2">
+            {onBuildAllSyncMedia && (
+              <button
+                type="button"
+                disabled={Boolean(buildingSyncAll)}
+                onClick={onBuildAllSyncMedia}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50 whitespace-nowrap"
+              >
+                {buildingSyncAll ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Film className="h-3.5 w-3.5" />
+                )}
+                {buildingSyncAll
+                  ? lang === 'bm'
+                    ? '⚡ Menjana Video + Suara + Muzik...'
+                    : '⚡ Building Video + Voice + Music...'
+                  : lang === 'bm'
+                    ? '⚡ Bina Serentak (4 Video + Suara + Muzik)'
+                    : '⚡ Build All Sync (4 Videos + Voice + Music)'}
+              </button>
             )}
-            {pick(UI_COPY.video.saveDurationBtn, lang)}
-          </button>
+            <button
+              type="button"
+              disabled={savingConfig}
+              onClick={handleSaveStudioConfig}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#2563EB] px-4 text-xs font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap"
+            >
+              {savingConfig ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Save className="h-3.5 w-3.5" />
+              )}
+              {pick(UI_COPY.video.saveDurationBtn, lang)}
+            </button>
+          </div>
         </div>
 
         {/* Row 1: Platform Presets + Custom Platform + Aspect Ratio */}
@@ -741,6 +782,37 @@ export function VideoStudioView({
         lang={lang}
         onApplyVoiceoverScripts={onApplyVoiceoverScripts}
       />
+
+      {/* Fasa 3: Editor Garis Masa Gaya CapCut + Pilihan Eksport 720p / 1080p */}
+      {onExportedFinalVideo && (
+        <CapCutTimelineEditor
+          project={project}
+          panels={panels}
+          panelMedia={panelMedia}
+          logo={logo}
+          bgmUrl={bgmUrl}
+          ttsBmUrl={ttsBmUrl}
+          finalVideoUrl={finalVideoUrl}
+          finalVideoResolution={finalVideoResolution}
+          aspectRatio={aspectDraft}
+          lang={lang}
+          onExportedFinalVideo={onExportedFinalVideo}
+        />
+      )}
+
+      {/* Fasa 4: Peti Hasil Rapi Mengikut Projek */}
+      {onClearVault && (
+        <AssetVaultRack
+          project={project}
+          panelMedia={panelMedia}
+          bgmUrl={bgmUrl}
+          ttsBmUrl={ttsBmUrl}
+          finalVideoUrl={finalVideoUrl}
+          finalVideoResolution={finalVideoResolution}
+          lang={lang}
+          onClearVault={onClearVault}
+        />
+      )}
 
       {/* Multi-Platform Social Media Funnel Post Pack */}
       {tp && (
