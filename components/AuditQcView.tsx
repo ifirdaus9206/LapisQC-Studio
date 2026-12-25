@@ -301,7 +301,10 @@ export function AuditQcView({
   const summary = useMemo(() => computeQcSummary(qcItems), [qcItems]);
   const severityMetrics = useMemo(() => computeSeverityMetrics(qcItems), [qcItems]);
   const blockersRemaining = summary.criticalOpen + summary.visualOpen;
-  const canUnlockGate = qcItems.length > 0 && blockersRemaining === 0;
+  const hasCompletedAudit = Boolean(
+    auditSummary?.bm || auditSummary?.en || auditProtocolStages.length > 0 || qcItems.length > 0
+  );
+  const canUnlockGate = hasCompletedAudit && blockersRemaining === 0;
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -1236,16 +1239,32 @@ export function AuditQcView({
             ))}
           </div>
         ) : filteredItems.length === 0 ? (
-          <div className="px-5 py-12 text-center">
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              {qcItems.length === 0
-                ? lang === 'bm'
-                  ? 'Masukkan URL app di atas dan tekan "Jalankan Audit 6 Ejen" atau tambah isu manual.'
-                  : 'Enter your app URL above and click "Run 6-Agent Audit" or log a manual QA issue.'
-                : lang === 'bm'
-                  ? 'Tiada item sepadan dengan penapis ini.'
-                  : 'No items match this filter.'}
-            </p>
+          <div className="px-5 py-10 text-center">
+            {hasCompletedAudit && blockersRemaining === 0 && summary.totalCount - summary.fixedCount === 0 ? (
+              <div className="mx-auto max-w-lg rounded-2xl border border-emerald-300 bg-emerald-50/90 p-5 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+                <CheckCircle2 className="mx-auto h-9 w-9 text-emerald-600 dark:text-emerald-400" />
+                <p className="mt-2 text-base font-bold">
+                  {lang === 'bm'
+                    ? '✅ LULUS PENUH 100% — 0 MASALAH TERBUKA!'
+                    : '✅ 100% PASSED — 0 OPEN ISSUES!'}
+                </p>
+                <p className="mt-1 text-xs text-emerald-800 dark:text-emerald-300">
+                  {lang === 'bm'
+                    ? 'Semua 6 Ejen Audit QC sudah selesai dan aplikasi anda bersih. Tekan butang "Sahkan & Buka Studio 4 Imej" di bawah atau terus ke tab 2. Google Play Store.'
+                    : 'All 6 QC Agents passed cleanly. Click "Approve & Unlock 4-Image Studio" below or continue to tab 2. Google Play Store.'}
+                </p>
+              </div>
+            ) : (
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                {qcItems.length === 0
+                  ? lang === 'bm'
+                    ? 'Masukkan URL app di atas dan tekan "Jalankan Audit 6 Ejen" atau tambah isu manual.'
+                    : 'Enter your app URL above and click "Run 6-Agent Audit" or log a manual QA issue.'
+                  : lang === 'bm'
+                    ? 'Tiada item sepadan dengan penapis ini.'
+                    : 'No items match this filter.'}
+              </p>
+            )}
           </div>
         ) : (
           <div className="flex flex-nowrap gap-3 overflow-x-auto p-4 snap-x">
