@@ -163,6 +163,18 @@ export async function POST(req: Request) {
       }
     }
 
+    // 1b. Tangkap layar langsung skrin mudah alih aplikasi untuk Imej 3 (Promosi & Cara Guna App)
+    const liveShotUrl = `https://image.thum.io/get/width/430/crop/844/noanimate/${fullUrl}`;
+    const shotFetched = await fetchImageAsBase64(liveShotUrl);
+    const appScreenshot = shotFetched
+      ? {
+          id: `auto_shot_${Date.now()}`,
+          ...shotFetched,
+          name: `${hostname}-mobile-preview.png`,
+          sourceUrl: liveShotUrl,
+        }
+      : null;
+
     // 2. Ekstrak teks laman web & guna AI pilih tetapan terbaik (tagline, gaya visual, cara cuba app untuk Panel 3!)
     const pageTitle = html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]?.trim() || '';
     const metaDesc =
@@ -176,7 +188,7 @@ export async function POST(req: Request) {
     let aiAutofill = {
       appName: body.appName?.trim() || pageTitle.split(/[—–|-]/)[0]?.trim() || hostname,
       brandTagline: metaDesc.slice(0, 140) || `Aplikasi pintar ${hostname} — cuba percuma sekarang!`,
-      selectedStyle: 'cinematic' as 'cinematic' | '3d' | 'photo' | 'comic',
+      selectedStyle: 'cinematic' as 'cinematic' | 'stylized3d' | 'photorealistic' | 'comic',
       howToTryPanel3Bm: `Buka ${hostname}, cuba ciri utama secara percuma di skrin utama, dan lihat hasil pintar dalam beberapa saat.`,
     };
 
@@ -194,7 +206,7 @@ Pulangkan HANYA JSON sah tanpa markdown:
 {
   "appName": "Nama ringkas & kemas aplikasi (maks 40 aksara)",
   "brandTagline": "Tagline Bahasa Malaysia pendek yang paling menarik perhatian (maks 90 aksara)",
-  "selectedStyle": "Pilih SATU terbaik daripada: cinematic | 3d | photo | comic",
+  "selectedStyle": "Pilih SATU terbaik daripada: cinematic | stylized3d | photorealistic | comic",
   "howToTryPanel3Bm": "Arahan jelas 2 ayat Bahasa Malaysia untuk Video Panel 3 (Imej 3) tentang cara paling menarik & mudah untuk penonton mencuba aplikasi ini di ${hostname} secara percuma."
 }`;
 
@@ -204,11 +216,19 @@ Pulangkan HANYA JSON sah tanpa markdown:
         config: { responseMimeType: 'application/json', maxOutputTokens: 500 },
       });
       const parsed = extractJsonFromText<Partial<typeof aiAutofill>>(res.text);
-      const validStyles = new Set(['cinematic', '3d', 'photo', 'comic']);
+      const styleAlias: Record<string, 'cinematic' | 'stylized3d' | 'photorealistic' | 'comic'> = {
+        cinematic: 'cinematic',
+        stylized3d: 'stylized3d',
+        '3d': 'stylized3d',
+        photorealistic: 'photorealistic',
+        photo: 'photorealistic',
+        comic: 'comic',
+      };
       if (parsed.appName) aiAutofill.appName = String(parsed.appName).slice(0, 60);
       if (parsed.brandTagline) aiAutofill.brandTagline = String(parsed.brandTagline).slice(0, 140);
-      if (parsed.selectedStyle && validStyles.has(parsed.selectedStyle)) {
-        aiAutofill.selectedStyle = parsed.selectedStyle;
+      if (parsed.selectedStyle) {
+        const mapped = styleAlias[String(parsed.selectedStyle).toLowerCase().trim()];
+        if (mapped) aiAutofill.selectedStyle = mapped;
       }
       if (parsed.howToTryPanel3Bm) {
         aiAutofill.howToTryPanel3Bm = String(parsed.howToTryPanel3Bm).slice(0, 500);
@@ -221,6 +241,7 @@ Pulangkan HANYA JSON sah tanpa markdown:
       targetUrl: fullUrl,
       targetDomain: hostname,
       logo,
+      appScreenshot,
       ...aiAutofill,
     });
   } catch (err) {

@@ -178,6 +178,10 @@ export function AuditQcView({
       if (data.logo) {
         onChangeLogo(data.logo);
       }
+      if (data.appScreenshot && (force || screenshots.length === 0)) {
+        const rest = screenshots.filter((s) => !s.id.startsWith('auto_shot_'));
+        onChangeScreenshots([data.appScreenshot, ...rest].slice(0, 6));
+      }
 
       const isDefaultName =
         !project.appName?.trim() ||

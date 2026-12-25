@@ -16,12 +16,20 @@ const priorPanelSchema = z.object({
   imagePrompt: z.string().max(1500).optional().default(''),
 });
 
+const styleNormalizer = z.preprocess((val) => {
+  const raw = String(val ?? '').toLowerCase().trim();
+  if (raw === '3d' || raw === 'stylized3d' || raw === 'stylized_3d') return 'stylized3d';
+  if (raw === 'photo' || raw === 'photorealistic') return 'photorealistic';
+  if (raw === 'comic') return 'comic';
+  return 'cinematic';
+}, z.enum(['cinematic', 'comic', 'photorealistic', 'stylized3d']));
+
 const requestSchema = z.object({
   appName: z.string().min(1).max(120),
   targetUrl: z.string().min(1).max(500),
   targetDomain: z.string().max(200).optional().default(''),
   brandTagline: z.string().max(200).optional().default(''),
-  selectedStyle: z.enum(['cinematic', 'comic', 'photorealistic', 'stylized3d']),
+  selectedStyle: styleNormalizer,
   aspectRatio: z.enum(['9:16', '16:9']),
   socialPlatform: z.string().max(60).optional().default('tiktok'),
   targetVideoDurationSeconds: z.number().int().min(8).max(300).optional().default(36),

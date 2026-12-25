@@ -1029,6 +1029,9 @@ export function WorkspaceShell() {
         const saved = await persistStoryPanelRecord(data.panel, storyPanels);
         builtPanels.push(saved);
         setStoryPanels([...builtPanels].sort((a, b) => a.panelNumber - b.panelNumber));
+
+        // Auto-bina imej setiap babak (Babak 1 -> 2 -> 3 dengan tangkap layar app sebenar -> 4) secara berurutan
+        await generateImageForPanel(saved);
       }
 
       await persistProjectPatch({
@@ -1184,10 +1187,9 @@ export function WorkspaceShell() {
     }
   }
 
-  async function handleGenerateImage(panelNumber: 1 | 2 | 3 | 4) {
+  async function generateImageForPanel(panel: StoryPanelRecord) {
     if (!activeProject) return;
-    const panel = storyPanels.find((p) => p.panelNumber === panelNumber);
-    if (!panel) return;
+    const panelNumber = panel.panelNumber as 1 | 2 | 3 | 4;
     setGeneratingPanels((prev) => ({ ...prev, [panelNumber]: true }));
     setStudioError(null);
     try {
@@ -1199,6 +1201,7 @@ export function WorkspaceShell() {
           style: activeProject.selectedStyle,
           aspectRatio: activeProject.aspectRatio,
           panelNumber,
+          targetUrl: activeProject.targetUrl || activeProject.targetDomain || '',
           ...(panelNumber === 3 && logo
             ? { referenceLogo: { mimeType: logo.mimeType, dataBase64: logo.dataBase64 } }
             : {}),
@@ -1236,6 +1239,12 @@ export function WorkspaceShell() {
     } finally {
       setGeneratingPanels((prev) => ({ ...prev, [panelNumber]: false }));
     }
+  }
+
+  async function handleGenerateImage(panelNumber: 1 | 2 | 3 | 4) {
+    const panel = storyPanels.find((p) => p.panelNumber === panelNumber);
+    if (!panel) return;
+    await generateImageForPanel(panel);
   }
 
   async function handleGenerateAllImages() {
