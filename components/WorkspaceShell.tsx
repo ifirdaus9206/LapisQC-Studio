@@ -1019,6 +1019,7 @@ export function WorkspaceShell() {
     setPanelMedia({});
     let runningBible = '';
     const builtPanels: StoryPanelRecord[] = [];
+    let scene1ImageRef: { mimeType: string; dataBase64: string } | undefined;
     let finalTiktokPack = activeProject.tiktokPack;
 
     try {
@@ -1065,8 +1066,11 @@ export function WorkspaceShell() {
         builtPanels.push(saved);
         setStoryPanels([...builtPanels].sort((a, b) => a.panelNumber - b.panelNumber));
 
-        // Auto-bina imej setiap babak (Babak 1 -> 2 -> 3 dengan tangkap layar app sebenar -> 4) secara berurutan
-        await generateImageForPanel(saved);
+        // Auto-bina imej setiap babak (Babak 2 & 4 guna Imej 1 sebagai gambar rujukan watak rasmi!)
+        const generated = await generateImageForPanel(saved, scene1ImageRef);
+        if (sceneNumber === 1 && generated) {
+          scene1ImageRef = { mimeType: generated.mimeType, dataBase64: generated.dataBase64 };
+        }
       }
 
       await persistProjectPatch({
@@ -1222,12 +1226,23 @@ export function WorkspaceShell() {
     }
   }
 
-  async function generateImageForPanel(panel: StoryPanelRecord) {
-    if (!activeProject) return;
+  async function generateImageForPanel(
+    panel: StoryPanelRecord,
+    charRefOverride?: { mimeType: string; dataBase64: string }
+  ): Promise<{ dataUrl: string; dataBase64: string; mimeType: string } | null> {
+    if (!activeProject) return null;
     const panelNumber = panel.panelNumber as 1 | 2 | 3 | 4;
     setGeneratingPanels((prev) => ({ ...prev, [panelNumber]: true }));
     setStudioError(null);
     try {
+      const charRef =
+        panelNumber === 2 || panelNumber === 4
+          ? charRefOverride ??
+            (panelMedia[1]?.dataBase64
+              ? { mimeType: panelMedia[1].mimeType || 'image/png', dataBase64: panelMedia[1].dataBase64 }
+              : undefined)
+          : undefined;
+
       const res = await fetch('/api/media/image', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1237,6 +1252,7 @@ export function WorkspaceShell() {
           aspectRatio: activeProject.aspectRatio,
           panelNumber,
           targetUrl: activeProject.targetUrl || activeProject.targetDomain || '',
+          ...(charRef ? { referenceCharacterImage: charRef } : {}),
           ...(panelNumber === 3 && logo
             ? { referenceLogo: { mimeType: logo.mimeType, dataBase64: logo.dataBase64 } }
             : {}),
@@ -1277,8 +1293,10 @@ export function WorkspaceShell() {
             stepHeadline: stepText,
             aspectRatio: activeProject.aspectRatio,
           });
-        } catch {
-          // fallback ke imej asal jika kanvas gagal
+        } catch (compErr) {
+          setStudioError(
+            `Amaran komposit Imej 3: ${compErr instanceof Error ? compErr.message : 'gagal tampal tangkap layar app'}`
+          );
         }
       }
 
@@ -1295,8 +1313,10 @@ export function WorkspaceShell() {
           updatedAt: serverTimestamp(),
         }
       );
+      return finalAsset;
     } catch (err) {
       setStudioError(err instanceof Error ? err.message : String(err));
+      return null;
     } finally {
       setGeneratingPanels((prev) => ({ ...prev, [panelNumber]: false }));
     }
@@ -1334,6 +1354,8 @@ export function WorkspaceShell() {
 
       const musicPrompt = `Upbeat modern viral TikTok background music for ${activeProject.appName || 'Malaysian app'} story, warm rhythmic pop percussion, clean instrumental without vocals, friendly energetic mood for ages 12-50`;
 
+      const errors: string[] = [];
+
       await Promise.all([
         combinedBmScript
           ? fetch('/api/media/tts', {
@@ -1341,18 +1363,24 @@ export function WorkspaceShell() {
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 text: combinedBmScript.slice(0, 1500),
-                voiceName: 'Kore',
+                voice: 'Kore',
                 language: 'bm',
               }),
             })
               .then(async (r) => {
-                if (!r.ok) return;
+                if (!r.ok) {
+                  const errTxt = await r.text().catch(() => `HTTP ${r.status}`);
+                  errors.push(`Suara BM gagal: ${errTxt.slice(0, 140)}`);
+                  return;
+                }
                 const blob = await r.blob();
                 const url = URL.createObjectURL(blob);
                 setVaultTtsBmUrl(url);
                 await saveProjectAudioToVault(activeProject.id, { ttsBmBlob: blob });
               })
-              .catch(() => {})
+              .catch((e) => {
+                errors.push(`Suara BM gagal: ${e instanceof Error ? e.message : String(e)}`);
+              })
           : Promise.resolve(),
         fetch('/api/media/music', {
           method: 'POST',
@@ -1363,20 +1391,30 @@ export function WorkspaceShell() {
           }),
         })
           .then(async (r) => {
-            if (!r.ok) return;
+            if (!r.ok) {
+              const errTxt = await r.text().catch(() => `HTTP ${r.status}`);
+              errors.push(`Muzik latar gagal: ${errTxt.slice(0, 140)}`);
+              return;
+            }
             const blob = await r.blob();
             const url = URL.createObjectURL(blob);
             setVaultBgmUrl(url);
             await saveProjectAudioToVault(activeProject.id, { bgmBlob: blob });
           })
-          .catch(() => {}),
+          .catch((e) => {
+            errors.push(`Muzik latar gagal: ${e instanceof Error ? e.message : String(e)}`);
+          }),
       ]);
 
-      showToast(
-        lang === 'bm'
-          ? '⚡ Semua Video + Suara BM + Muzik Latar siap & disimpan!'
-          : '⚡ All Videos + Voice + Music generated & saved!'
-      );
+      if (errors.length > 0) {
+        setVideoError(errors.join(' | '));
+      } else {
+        showToast(
+          lang === 'bm'
+            ? '⚡ Semua Video + Suara BM + Muzik Latar siap & disimpan!'
+            : '⚡ All Videos + Voice + Music generated & saved!'
+        );
+      }
     } catch (err) {
       setVideoError(err instanceof Error ? err.message : 'Gagal menjana media serentak.');
     } finally {
@@ -2186,6 +2224,7 @@ export function WorkspaceShell() {
                         onGenerateAllImages={handleGenerateAllImages}
                         onRenderVideo={handleRenderVideo}
                         onRenderAllVideos={handleRenderAllVideos}
+                        onChangeScreenshots={setScreenshots}
                         onApproveImagesGate={handleApproveImagesGate}
                       />
                     ) : (

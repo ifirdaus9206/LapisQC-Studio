@@ -31,6 +31,12 @@ const requestSchema = z.object({
       dataBase64: z.string().min(1).max(6_000_000),
     })
     .optional(),
+  referenceCharacterImage: z
+    .object({
+      mimeType: z.enum(['image/png', 'image/jpeg', 'image/webp']),
+      dataBase64: z.string().min(1).max(6_000_000),
+    })
+    .optional(),
 });
 
 async function captureLiveAppScreenshot(targetUrl: string): Promise<{
@@ -95,9 +101,26 @@ export async function POST(req: NextRequest) {
         ? `${strongStyleLead} Clean, sleek commercial studio background scene matching ${styleObj.labelEn} mood for a modern Malaysian mobile app showcase. Soft depth-of-field ambient desk/morning glow lighting with clean open center space. DO NOT draw any phone, DO NOT draw any UI, DO NOT render any text or letters anywhere in the image.`
         : `${strongStyleLead} ${body.prompt}. Extra style nuance: ${styleObj.promptHint}. Main subject is clearly facing the camera with expressive eyes and mouth ready to speak directly to viewers. Framed cleanly for ${body.aspectRatio} storytelling with negative space at the bottom for subtitles. Do not render messy or garbled words.`;
 
+    // Untuk Babak 2 & Babak 4: hantar Imej 1 sebagai gambar rujukan watak rasmi supaya watak, warna & latar 100% bersambung!
+    const useCharRef = Boolean(
+      (body.panelNumber === 2 || body.panelNumber === 4) && body.referenceCharacterImage
+    );
+
     const interaction = await ai.interactions.create({
       model: 'gemini-3.1-flash-lite-image',
-      input: composedPrompt,
+      input: useCharRef
+        ? [
+            {
+              type: 'image' as const,
+              mime_type: body.referenceCharacterImage!.mimeType,
+              data: body.referenceCharacterImage!.dataBase64,
+            },
+            {
+              type: 'text' as const,
+              text: `STRICT CHARACTER & STORY CONTINUITY: Keep the EXACT SAME main character (identical face, fur/hair color, outfit, proportions), identical art medium/style, and matching environment from this Scene 1 reference image. DO NOT invent a different character or change the visual style. Now illustrate Scene ${body.panelNumber} of the SAME continuous story: ${composedPrompt}`,
+            },
+          ]
+        : composedPrompt,
       response_format: {
         type: 'image',
         aspect_ratio: body.aspectRatio,

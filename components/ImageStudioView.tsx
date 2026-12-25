@@ -85,6 +85,7 @@ interface ImageStudioViewProps {
   onGenerateAllImages: () => Promise<void>;
   onRenderVideo: (panelNumber: 1 | 2 | 3 | 4) => Promise<void>;
   onRenderAllVideos: () => Promise<void>;
+  onChangeScreenshots?: (imgs: SessionUploadedImage[]) => void;
   onApproveImagesGate: () => Promise<void>;
 }
 
@@ -122,11 +123,15 @@ export function ImageStudioView({
   onGenerateAllImages,
   onRenderVideo,
   onRenderAllVideos,
+  onChangeScreenshots,
   onApproveImagesGate,
 }: ImageStudioViewProps) {
   const [category, setCategory] = useState(project.viralCategory || 'cat');
   const [customTopic, setCustomTopic] = useState('');
   const [promptLangView, setPromptLangView] = useState<LanguageMode>('both');
+  const [viewMode, setViewMode] = useState<'mobile' | 'desktop'>('mobile');
+  const [wizardStep, setWizardStep] = useState<number>(1);
+  const [capturingShot, setCapturingShot] = useState(false);
   const [expandedPrompts, setExpandedPrompts] = useState<Record<number, boolean>>({
     1: true,
     2: true,
@@ -248,11 +253,57 @@ export function ImageStudioView({
     setTimeout(() => setCopiedPromptKey(null), 1800);
   }
 
-  function scrollToStep(stepNum: number) {
-    if (typeof document === 'undefined') return;
-    const el = document.getElementById(`studio-step-${stepNum}`);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  function goToStep(stepNum: number) {
+    setWizardStep(Math.max(1, Math.min(9, stepNum)));
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   }
+
+  async function handleRecaptureAppScreenshot() {
+    if (!onChangeScreenshots) return;
+    setCapturingShot(true);
+    try {
+      const res = await fetch('/api/brand/auto-fetch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          targetUrl: project.targetUrl,
+          targetDomain: project.targetDomain,
+          appName: project.appName,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.appScreenshot) {
+        const rest = screenshots.filter((s) => !s.id.startsWith('auto_shot_'));
+        onChangeScreenshots([data.appScreenshot, ...rest].slice(0, 6));
+      }
+    } finally {
+      setCapturingShot(false);
+    }
+  }
+
+  function handleUploadPhoneScreenshot(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file || !onChangeScreenshots) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || '');
+      const base64 = dataUrl.split(',')[1] || '';
+      if (!base64) return;
+      const uploaded: SessionUploadedImage = {
+        id: `manual_shot_${Date.now()}`,
+        name: file.name,
+        mimeType: (file.type || 'image/png') as 'image/png' | 'image/jpeg' | 'image/webp',
+        dataBase64: base64,
+        previewUrl: dataUrl,
+      };
+      onChangeScreenshots([uploaded, ...screenshots].slice(0, 6));
+    };
+    reader.readAsDataURL(file);
+  }
+
+  const showStep = (stepNum: number) => viewMode === 'desktop' || wizardStep === stepNum;
 
   const stepStatuses: Array<{ num: number; labelBm: string; labelEn: string; done: boolean }> = [
     { num: 1, labelBm: '1. Gaya', labelEn: '1. Style', done: Boolean(project.selectedStyle) },
@@ -267,22 +318,59 @@ export function ImageStudioView({
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Sticky Step-by-Step Progress Bar (1 -> 9) */}
+    <div className={viewMode === 'mobile' ? 'mx-auto max-w-xl space-y-5' : 'space-y-6'}>
+      {/* Sticky Step-by-Step Progress Bar (1 -> 9) + Penukar Mod Telefon / PC */}
       <nav
         aria-label={lang === 'bm' ? 'Aliran Langkah 1 hingga 9' : 'Step 1 to 9 Flow'}
-        className="sticky top-14 z-20 rounded-xl border border-slate-200 bg-white/95 p-2.5 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/95"
+        className="sticky top-14 z-20 space-y-2 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/95"
       >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-mono text-xs font-bold text-[#2563EB] dark:text-blue-400">
+            {viewMode === 'mobile'
+              ? lang === 'bm'
+                ? `Mod Fokus Wizard · Langkah ${wizardStep} / 9`
+                : `Wizard Focus · Step ${wizardStep} / 9`
+              : lang === 'bm'
+                ? 'Mod Paparan Penuh PC (1 – 9)'
+                : 'Desktop Full View (1 – 9)'}
+          </span>
+          <div className="inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
+            <button
+              type="button"
+              onClick={() => setViewMode('mobile')}
+              className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                viewMode === 'mobile'
+                  ? 'bg-[#2563EB] text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              📱 Telefon (1 Skrin)
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('desktop')}
+              className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                viewMode === 'desktop'
+                  ? 'bg-[#2563EB] text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              💻 PC (Lebar)
+            </button>
+          </div>
+        </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {stepStatuses.map((s) => (
             <button
               key={s.num}
               type="button"
-              onClick={() => scrollToStep(s.num)}
+              onClick={() => goToStep(s.num)}
               className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap ${
-                s.done
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/70 dark:bg-emerald-950/40 dark:text-emerald-300'
-                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-[#2563EB] hover:text-[#2563EB] dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400'
+                viewMode === 'mobile' && wizardStep === s.num
+                  ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                  : s.done
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/70 dark:bg-emerald-950/40 dark:text-emerald-300'
+                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-[#2563EB] hover:text-[#2563EB] dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400'
               }`}
             >
               {s.done && <Check className="h-3 w-3" />}
@@ -293,6 +381,7 @@ export function ImageStudioView({
       </nav>
 
       {/* LANGKAH 1: Pilih Gaya Visual, Nisbah Skrin & Kualiti Video */}
+      {showStep(1) && (
       <section
         id="studio-step-1"
         className="scroll-mt-32 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
@@ -359,7 +448,7 @@ export function ImageStudioView({
                 type="button"
                 onClick={async () => {
                   await onUpdateProject({ selectedStyle: style.id as VisualStyleId });
-                  scrollToStep(2);
+                  goToStep(2);
                 }}
                 className={`overflow-hidden rounded-xl border text-left transition-all ${
                   active
@@ -394,9 +483,22 @@ export function ImageStudioView({
             );
           })}
         </div>
+        {viewMode === 'mobile' && (
+          <div className="mt-5 flex justify-end border-t border-slate-200 pt-4 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => goToStep(2)}
+              className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#2563EB] px-5 text-sm font-semibold text-white hover:bg-blue-700"
+            >
+              <span>Seterusnya (Langkah 2) →</span>
+            </button>
+          </div>
+        )}
       </section>
+      )}
 
       {/* LANGKAH 2 & 3: Cari Idea Cerita Viral -> Pilih 1 Idea (Auto-Bina Babak 1..4 + Imej) */}
+      {(showStep(2) || showStep(3)) && (
       <section
         id="studio-step-2"
         className="scroll-mt-32 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
@@ -463,7 +565,7 @@ export function ImageStudioView({
             disabled={findingIdeas || planningScript}
             onClick={async () => {
               await onFindIdeas(category, customTopic);
-              setTimeout(() => scrollToStep(3), 120);
+              setTimeout(() => goToStep(3), 120);
             }}
             className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#2563EB] px-4 text-xs font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap"
           >
@@ -481,7 +583,7 @@ export function ImageStudioView({
               type="button"
               disabled={planningScript}
               onClick={() => {
-                scrollToStep(4);
+                goToStep(4);
                 void onBuildScriptSequential(customTopic.trim());
               }}
               className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-xs font-medium text-slate-900 transition-colors hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-800"
@@ -545,7 +647,7 @@ export function ImageStudioView({
                     type="button"
                     disabled={planningScript}
                     onClick={() => {
-                      scrollToStep(4);
+                      goToStep(4);
                       void onBuildScriptSequential(
                         `${idea.titleEn} — Hook: ${idea.hookEn} | Cliffhanger: ${idea.cliffhangerEn} | Ending: ${idea.endingEn}`
                       );
@@ -617,7 +719,26 @@ export function ImageStudioView({
             </div>
           </div>
         )}
+        {viewMode === 'mobile' && (
+          <div className="mt-5 flex items-center justify-between border-t border-slate-200 pt-4 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => goToStep(1)}
+              className="inline-flex h-10 items-center rounded-xl border border-slate-300 px-4 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-300"
+            >
+              ← Kembali
+            </button>
+            <button
+              type="button"
+              onClick={() => goToStep(4)}
+              className="inline-flex h-10 items-center rounded-xl bg-[#2563EB] px-4 text-xs font-semibold text-white hover:bg-blue-700"
+            >
+              Seterusnya (Babak 1) →
+            </button>
+          </div>
+        )}
       </section>
+      )}
 
       {studioError && (
         <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
@@ -627,6 +748,7 @@ export function ImageStudioView({
       )}
 
       {/* LANGKAH 4 hingga 7: Babak 1, Babak 2, Babak 3 (Paparan Sebenar App) & Babak 4 — Susunan Satu Persatu Ke Bawah */}
+      {(viewMode === 'desktop' || wizardStep >= 4) && (
       <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -758,7 +880,9 @@ export function ImageStudioView({
           </div>
         ) : (
           <div className="mt-5 space-y-5">
-            {panels.map((panel) => {
+            {panels
+              .filter((panel) => viewMode === 'desktop' || wizardStep === panel.panelNumber + 3)
+              .map((panel) => {
               const num = panel.panelNumber;
               const stepNum = num + 3; // Babak 1 = Langkah 4, Babak 2 = Langkah 5, Babak 3 = Langkah 6, Babak 4 = Langkah 7
               const media = panelMedia[num];
@@ -1182,7 +1306,86 @@ export function ImageStudioView({
           </div>
         )}
 
+        {/* Pilihan B: Pratonton & Pengesahan Tangkap Layar Sebenar App Untuk Imej 3 */}
+        {(viewMode === 'desktop' || wizardStep === 6) && (
+          <div className="mt-5 rounded-xl border border-sky-200 bg-sky-50/60 p-4 dark:border-sky-900/60 dark:bg-sky-950/30">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold text-sky-900 dark:text-sky-200">
+                  📱 Pratonton Tangkap Layar Sebenar App (Untuk Imej 3)
+                </p>
+                <p className="mt-0.5 text-[11px] text-sky-700 dark:text-sky-300">
+                  Sahkan gambar skrin app ini dahulu sebelum menekan Jana Imej 3 — atau muat naik tangkap layar terus daripada telefon anda.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={capturingShot}
+                  onClick={handleRecaptureAppScreenshot}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-sky-300 bg-white px-3 text-xs font-semibold text-sky-800 hover:bg-sky-50 disabled:opacity-50 dark:border-sky-800 dark:bg-slate-900 dark:text-sky-200"
+                >
+                  {capturingShot ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                  <span>Auto-Tangkap Semula</span>
+                </button>
+                <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-sky-600 px-3 text-xs font-semibold text-white hover:bg-sky-700">
+                  <ImageIcon className="h-3.5 w-3.5" />
+                  <span>Muat Naik Dari Telefon</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={handleUploadPhoneScreenshot}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            </div>
+            {screenshots[0]?.previewUrl ? (
+              <div className="mt-3 flex items-center gap-4">
+                <img
+                  src={screenshots[0].previewUrl}
+                  alt="Pratonton Tangkap Layar Sebenar App"
+                  className="h-44 w-auto rounded-xl border border-slate-300 bg-white object-contain shadow-sm"
+                />
+                <div className="space-y-1 text-xs text-slate-600 dark:text-slate-300">
+                  <p className="font-semibold text-emerald-700 dark:text-emerald-400">
+                    ✓ Skrin sebenar sedia ditampal ke Imej 3!
+                  </p>
+                  <p>Jika skrin ini tepat, tekan butang <b>Jana Imej</b> pada Babak 3 di atas.</p>
+                </div>
+              </div>
+            ) : (
+              <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">
+                Belum ada pratonton tangkap layar — tekan <b>Auto-Tangkap Semula</b> atau <b>Muat Naik Dari Telefon</b>.
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Butang Navigasi Wizard (← Kembali / Seterusnya →) untuk Langkah 4–9 */}
+        {viewMode === 'mobile' && wizardStep >= 4 && (
+          <div className="mt-5 flex items-center justify-between border-t border-slate-200 pt-4 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => goToStep(wizardStep - 1)}
+              className="inline-flex h-10 items-center rounded-xl border border-slate-300 px-4 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-300"
+            >
+              ← Kembali (Langkah {wizardStep - 1})
+            </button>
+            {wizardStep < 9 && (
+              <button
+                type="button"
+                onClick={() => goToStep(wizardStep + 1)}
+                className="inline-flex h-10 items-center rounded-xl bg-[#2563EB] px-4 text-xs font-semibold text-white hover:bg-blue-700"
+              >
+                Seterusnya (Langkah {wizardStep + 1}) →
+              </button>
+            )}
+          </div>
+        )}
+
         {/* LANGKAH 8: Jana Semua Video Watak Bercakap (Lip-Sync 4 × 9s) */}
+        {showStep(8) && (
         <div
           id="studio-step-8"
           className="scroll-mt-32 mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950"
@@ -1216,8 +1419,10 @@ export function ImageStudioView({
             {pick(UI_COPY.video.renderAllClips, lang)}
           </button>
         </div>
+        )}
 
         {/* LANGKAH 9: Luluskan Semua Imej & Terus ke Studio Video Akhir */}
+        {showStep(9) && (
         <div
           id="studio-step-9"
           className="scroll-mt-32 mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-5 dark:border-slate-800"
@@ -1257,7 +1462,9 @@ export function ImageStudioView({
             {pick(UI_COPY.studio.approveImagesBtn, lang)}
           </button>
         </div>
+        )}
       </section>
+      )}
     </div>
   );
 }

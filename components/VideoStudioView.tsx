@@ -34,7 +34,6 @@ import {
 import { pick, UI_COPY } from '@/lib/i18n';
 import { triggerDownload } from '@/lib/mediaClient';
 import { PanelMediaAsset } from './ImageStudioView';
-import { VideoAudioStudioPanel } from './VideoAudioStudioPanel';
 import { CapCutTimelineEditor } from './CapCutTimelineEditor';
 import { AssetVaultRack } from './AssetVaultRack';
 
@@ -771,19 +770,7 @@ export function VideoStudioView({
         })}
       </section>
 
-      {/* AI Background Music (Lyria) & Bilingual Voiceover Script + TTS Generator */}
-      <VideoAudioStudioPanel
-        key={`${project.id}-audio`}
-        project={project}
-        panels={panels}
-        schedule={liveSchedule}
-        totalSeconds={liveTotalSeconds}
-        platformLabel={platformLabel}
-        lang={lang}
-        onApplyVoiceoverScripts={onApplyVoiceoverScripts}
-      />
-
-      {/* Fasa 3: Editor Garis Masa Gaya CapCut + Pilihan Eksport 720p / 1080p */}
+      {/* Fasa 3: Editor Garis Masa Gaya CapCut + Pilihan Eksport 720p / 1080p (Panel Audio Pendua Lama Dibuang) */}
       {onExportedFinalVideo && (
         <CapCutTimelineEditor
           project={project}
