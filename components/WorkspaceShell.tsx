@@ -33,6 +33,7 @@ import { AnimatePresence, LayoutGroup, MotionConfig, motion } from 'motion/react
 import { db, logOut, signInWithGoogle } from '@/lib/firebase';
 import { handleFirestoreError, OperationType } from '@/lib/firestoreErrors';
 import { pick, UI_COPY } from '@/lib/i18n';
+import { composeRealAppPromoPanel3 } from '@/lib/panel3Composite';
 import { downloadPlayStoreComplianceCsv } from '@/lib/csvReport';
 import {
   AspectRatioId,
@@ -1218,13 +1219,38 @@ export function WorkspaceShell() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Image generation failed.');
 
+      let finalAsset: { dataUrl: string; dataBase64: string; mimeType: string } = {
+        dataUrl: data.dataUrl,
+        dataBase64: data.dataBase64,
+        mimeType: data.mimeType,
+      };
+
+      // Untuk Imej 3 (Promosi App): komposit tangkap layar SEBENAR aplikasi + logo rasmi ke atas latar bergaya supaya 100% tepat!
+      const realAppShot = screenshots[0]?.previewUrl || data.liveScreenshotDataUrl;
+      if (panelNumber === 3 && realAppShot) {
+        try {
+          const stepText =
+            panel.howToSteps?.[0]?.actionBm ||
+            panel.onScreenTextBm ||
+            panel.captionBm ||
+            `Buka ${activeProject.targetDomain || activeProject.appName} & cuba percuma!`;
+          finalAsset = await composeRealAppPromoPanel3({
+            backdropDataUrl: data.dataUrl,
+            appScreenshotDataUrl: realAppShot,
+            logoDataUrl: logo?.previewUrl || null,
+            appName: activeProject.appName || 'Morning Glow AI',
+            targetDomain: activeProject.targetDomain || activeProject.targetUrl || '',
+            stepHeadline: stepText,
+            aspectRatio: activeProject.aspectRatio,
+          });
+        } catch {
+          // fallback ke imej asal jika kanvas gagal
+        }
+      }
+
       setPanelMedia((prev) => ({
         ...prev,
-        [panelNumber]: {
-          dataUrl: data.dataUrl,
-          dataBase64: data.dataBase64,
-          mimeType: data.mimeType,
-        },
+        [panelNumber]: finalAsset,
       }));
 
       await updateDoc(
@@ -1272,6 +1298,8 @@ export function WorkspaceShell() {
           imageBase64: media.dataBase64,
           imageMimeType: media.mimeType || 'image/png',
           motionPrompt: panel.videoMotionPrompt,
+          spokenDialogueBm: panel.voiceoverBm || panel.captionBm || '',
+          panelNumber,
           aspectRatio: activeProject.aspectRatio,
           resolution: activeProject.videoQuality,
           durationSeconds: Math.max(2, Math.min(120, Math.round(panel.durationSeconds || 9))),

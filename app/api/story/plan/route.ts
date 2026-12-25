@@ -153,10 +153,10 @@ export async function POST(req: NextRequest) {
       const n = body.sceneNumber;
       const slot = schedule[n - 1];
       const roleRules: Record<1 | 2 | 3 | 4, string> = {
-        1: `Scene 1 (${slot.timeRange}, ${slot.durationSeconds}s, viral_hook): Pure viral story hook from the selected idea. ZERO mention of the app. Must hook viewers aged 12–50 within 2 seconds. Also establish a clear "characterBible" describing the exact main character appearance, outfit/fur colors, lighting, and room so later scenes stay 100% visually consistent.`,
-        2: `Scene 2 (${slot.timeRange}, ${slot.durationSeconds}s, viral_cliffhanger): Directly continue Scene 1 with the EXACT same characterBible and room/setting into an irresistible funny/suspenseful cliffhanger right before the climax. ZERO mention of the app.`,
-        3: `Scene 3 (${slot.timeRange}, ${slot.durationSeconds}s, app_promo_trust_proof): Smooth mid-roll break introducing ${body.appName} (${domainDisplay}). Showcase the app logo + real UI inside a smartphone frame, highlight trust proof ("${body.qcPassedCount}/${body.qcTotalCount || body.qcPassedCount || 1} QC passed"), and include exactly 3 clear "howToSteps" showing how to use the app so viewers trust it.`,
-        4: `Scene 4 (${slot.timeRange}, ${slot.durationSeconds}s, viral_ending_cta): Immediately resume and pay off the EXACT cliffhanger from Scene 2 using the same characterBible with a hilarious/heartwarming satisfying ending! Add a gentle end-card CTA directing viewers to ${domainDisplay}. Also generate the complete bilingual "tiktokPack" social post pack tailored specifically for ${platformName}.`,
+        1: `Scene 1 (${slot.timeRange}, ${slot.durationSeconds}s, viral_hook): Pure viral story hook from the selected idea. ZERO mention of the app. CRITICAL: The main on-screen character (e.g., expressive talking cat or Malaysian character) MUST look straight into the camera and SPEAK the dialogue directly aloud with animated mouth/lip-sync and dramatic emotion/zoom (NEVER a disembodied background narrator!). Also establish a vivid "characterBible" specifying exact character appearance/breed/fur/outfit, Malaysian location, and lighting matching ${styleMeta.labelEn}.`,
+        2: `Scene 2 (${slot.timeRange}, ${slot.durationSeconds}s, viral_cliffhanger): Directly continue Scene 1 with the EXACT same characterBible into a funny/suspenseful cliffhanger right before the climax. The on-screen character SPEAKS directly to the camera with expressive facial reactions and lip-sync (NO background narrator). ZERO mention of the app.`,
+        3: `Scene 3 (${slot.timeRange}, ${slot.durationSeconds}s, app_promo_trust_proof): Smooth mid-roll break introducing ${body.appName} (${domainDisplay}). Showcase the REAL live app interface clearly inside a smartphone frame with the official logo, highlight trust proof ("${body.qcPassedCount}/${body.qcTotalCount || body.qcPassedCount || 1} QC passed"), and include exactly 3 clear "howToSteps" showing step-by-step how to use the app.`,
+        4: `Scene 4 (${slot.timeRange}, ${slot.durationSeconds}s, viral_ending_cta): Immediately resume and pay off the EXACT cliffhanger from Scene 2 with the same characterBible speaking directly to the camera with a hilarious/heartwarming punchline and gentle CTA directing viewers to ${domainDisplay}. Also generate the complete bilingual "tiktokPack" social post pack tailored specifically for ${platformName}.`,
       };
 
       const priorContext =
@@ -200,6 +200,8 @@ SPECIFIC DIRECTION FOR SCENE ${n}:
 ${roleRules[n]}
 
 BILINGUAL PROMPT REQUIREMENT (CRITICAL):
+- STRICT VISUAL STYLE LOCK: Every imagePrompt MUST explicitly begin with and enforce "${styleMeta.labelEn}" (${styleMeta.promptHint}) so different visual styles look dramatically distinct.
+- DIRECT TALKING CHARACTER (NOT BACKGROUND VOICEOVER): For Scenes 1, 2, and 4, "voiceoverBm"/"voiceoverEn" is the EXACT first-person spoken dialogue delivered BY THE ON-SCREEN CHARACTER directly to the camera with synchronized mouth/lip movement and expressive emotions, and "videoMotionPrompt" MUST instruct direct talking-to-camera lip-sync animation + expressive camera zoom.
 - Provide BOTH English ("imagePrompt", "videoMotionPrompt") AND natural Bahasa Melayu ("imagePromptBm", "videoMotionPromptBm") prompts paced for ${slot.durationSeconds}s on ${platformName}.
 - Avoid baking garbled text inside imagePrompt/imagePromptBm; reserve text for onScreenTextBm/onScreenTextEn.
 

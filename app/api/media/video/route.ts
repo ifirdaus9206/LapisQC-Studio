@@ -8,6 +8,8 @@ const requestSchema = z.object({
   imageBase64: z.string().min(1).max(8_000_000),
   imageMimeType: z.enum(['image/png', 'image/jpeg', 'image/webp']).default('image/png'),
   motionPrompt: z.string().min(1).max(1400),
+  spokenDialogueBm: z.string().max(800).optional().default(''),
+  panelNumber: z.number().int().min(1).max(4).optional().default(1),
   aspectRatio: z.enum(['9:16', '16:9']).default('9:16'),
   resolution: z.enum(['360p', '720p']).default('360p'),
   durationSeconds: z.number().int().min(2).max(120).default(9),
@@ -20,6 +22,16 @@ export async function POST(req: NextRequest) {
     // Clamp native model clip render duration to reliable supported range while pacing for user's target clip length
     const nativeClipSeconds = Math.max(4, Math.min(10, body.durationSeconds));
 
+    const dialogue = body.spokenDialogueBm.trim();
+    const talkingDirective =
+      body.panelNumber === 3
+        ? dialogue
+          ? `Smooth commercial smartphone showcase with subtle zoom highlighting the real app screen while a friendly energetic Malaysian speaker explains clearly in Bahasa Malaysia: "${dialogue}". Keep the smartphone screen crisp and readable.`
+          : `Smooth commercial smartphone showcase with gentle cinematic zoom highlighting the real app interface cleanly.`
+        : dialogue
+          ? `CRITICAL TALKING CHARACTER LIP-SYNC: The main character/subject shown in the image looks directly into the camera and SPEAKS this exact Bahasa Malaysia line aloud with natural synchronized mouth/lip movement, expressive eyes, and lively gestures (NOT a disembodied background voiceover): "${dialogue}".`
+          : `The main character in the image looks directly into the camera with expressive animated talking motion, natural lip-sync, and lively facial reactions.`;
+
     const interaction = await mediaBetaAi.interactions.create(
       {
         model: 'gemini-omni-1.2-flash',
@@ -31,7 +43,7 @@ export async function POST(req: NextRequest) {
           },
           {
             type: 'text',
-            text: `${body.motionPrompt}. Keep characters, colors, and style strictly consistent with the reference frame. Smooth natural camera and subject motion paced for ${body.platformLabel} (target scene ${body.durationSeconds}s, seamless loopable motion).`,
+            text: `${talkingDirective} ${body.motionPrompt}. Keep characters, colors, and style strictly consistent with the reference frame. Dynamic camera movement paced for ${body.platformLabel} (target scene ${body.durationSeconds}s).`,
           },
         ],
         background: false,

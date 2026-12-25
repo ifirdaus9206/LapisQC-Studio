@@ -248,19 +248,173 @@ export function ImageStudioView({
     setTimeout(() => setCopiedPromptKey(null), 1800);
   }
 
+  function scrollToStep(stepNum: number) {
+    if (typeof document === 'undefined') return;
+    const el = document.getElementById(`studio-step-${stepNum}`);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  const stepStatuses: Array<{ num: number; labelBm: string; labelEn: string; done: boolean }> = [
+    { num: 1, labelBm: '1. Gaya', labelEn: '1. Style', done: Boolean(project.selectedStyle) },
+    { num: 2, labelBm: '2. Cari Idea', labelEn: '2. Ideas', done: ideas.length > 0 || panels.length > 0 },
+    { num: 3, labelBm: '3. Pilih Cerita', labelEn: '3. Pick', done: panels.length > 0 },
+    { num: 4, labelBm: '4. Babak 1', labelEn: '4. Scene 1', done: Boolean(panelMedia[1]?.dataUrl) },
+    { num: 5, labelBm: '5. Babak 2', labelEn: '5. Scene 2', done: Boolean(panelMedia[2]?.dataUrl) },
+    { num: 6, labelBm: '6. App (Imej 3)', labelEn: '6. App (Img 3)', done: Boolean(panelMedia[3]?.dataUrl) },
+    { num: 7, labelBm: '7. Babak 4', labelEn: '7. Scene 4', done: Boolean(panelMedia[4]?.dataUrl) },
+    { num: 8, labelBm: '8. Video', labelEn: '8. Video', done: videosReadyCount === 4 },
+    { num: 9, labelBm: '9. Lulus', labelEn: '9. Approve', done: Boolean(project.gateImagesApproved && allFourImagesReady) },
+  ];
+
   return (
-    <div className="space-y-7">
-      {/* Step 1: Viral Story Idea Finder + Direct Sequential Script Trigger */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <div className="space-y-6">
+      {/* Sticky Step-by-Step Progress Bar (1 -> 9) */}
+      <nav
+        aria-label={lang === 'bm' ? 'Aliran Langkah 1 hingga 9' : 'Step 1 to 9 Flow'}
+        className="sticky top-14 z-20 rounded-xl border border-slate-200 bg-white/95 p-2.5 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/95"
+      >
+        <div className="flex flex-wrap items-center gap-1.5">
+          {stepStatuses.map((s) => (
+            <button
+              key={s.num}
+              type="button"
+              onClick={() => scrollToStep(s.num)}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                s.done
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/70 dark:bg-emerald-950/40 dark:text-emerald-300'
+                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-[#2563EB] hover:text-[#2563EB] dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400'
+              }`}
+            >
+              {s.done && <Check className="h-3 w-3" />}
+              <span>{lang === 'bm' ? s.labelBm : s.labelEn}</span>
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      {/* LANGKAH 1: Pilih Gaya Visual, Nisbah Skrin & Kualiti Video */}
+      <section
+        id="studio-step-1"
+        className="scroll-mt-32 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
+      >
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span className="inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-bold text-[#2563EB] dark:bg-blue-950/60 dark:text-blue-400">
+              {lang === 'bm' ? 'LANGKAH 1 / 9' : 'STEP 1 / 9'}
+            </span>
+            <h2 className="mt-1 text-base font-semibold text-slate-900 dark:text-slate-100">
+              {lang === 'bm'
+                ? '1. Pilih Gaya Visual, Nisbah Skrin & Kualiti Video'
+                : '1. Choose Visual Style, Aspect Ratio & Video Quality'}
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              {lang === 'bm'
+                ? 'Setiap gaya menghasilkan rupa imej yang berbeza sepenuhnya (Sinematik, Komik 2D, Foto Sebenar, atau Animasi 3D).'
+                : 'Each style produces a distinctly different visual medium (Cinematic, 2D Comic, Photorealistic, or 3D Animation).'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
+              {(['9:16', '16:9'] as AspectRatioId[]).map((ratio) => (
+                <button
+                  key={ratio}
+                  type="button"
+                  onClick={() => onUpdateProject({ aspectRatio: ratio })}
+                  className={`rounded-md px-3 py-1 font-mono text-xs font-medium transition-colors tabular-nums ${
+                    project.aspectRatio === ratio
+                      ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                  }`}
+                >
+                  {ratio} {ratio === '9:16' ? 'TikTok' : 'Wide'}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
+              {(['360p', '720p'] as VideoQualityId[]).map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => onUpdateProject({ videoQuality: q })}
+                  className={`rounded-md px-2.5 py-1 font-mono text-xs font-medium transition-colors tabular-nums ${
+                    project.videoQuality === q
+                      ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                  }`}
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {VISUAL_STYLES.map((style) => {
+            const active = project.selectedStyle === style.id;
+            return (
+              <button
+                key={style.id}
+                type="button"
+                onClick={async () => {
+                  await onUpdateProject({ selectedStyle: style.id as VisualStyleId });
+                  scrollToStep(2);
+                }}
+                className={`overflow-hidden rounded-xl border text-left transition-all ${
+                  active
+                    ? 'border-[#2563EB] ring-2 ring-[#2563EB]/25'
+                    : 'border-slate-200 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700'
+                }`}
+              >
+                <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
+                  <img
+                    src={style.previewImage}
+                    alt={lang === 'bm' ? style.labelBm : style.labelEn}
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+                <div className="p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      {lang === 'bm' ? style.labelBm : style.labelEn}
+                    </p>
+                    {active && (
+                      <span className="rounded bg-[#2563EB] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        {lang === 'bm' ? 'DIPILIH' : 'ACTIVE'}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                    {lang === 'bm' ? style.descBm : style.descEn}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* LANGKAH 2 & 3: Cari Idea Cerita Viral -> Pilih 1 Idea (Auto-Bina Babak 1..4 + Imej) */}
+      <section
+        id="studio-step-2"
+        className="scroll-mt-32 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
+      >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-              {pick(UI_COPY.studio.stepIdea, lang)}
+            <span className="inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-bold text-[#2563EB] dark:bg-blue-950/60 dark:text-blue-400">
+              {lang === 'bm' ? 'LANGKAH 2 / 9' : 'STEP 2 / 9'}
+            </span>
+            <h2 className="mt-1 text-base font-semibold text-slate-900 dark:text-slate-100">
+              {lang === 'bm'
+                ? '2. Pilih Kategori & Jana Idea Cerita (Watak Bercakap Terus)'
+                : '2. Choose Category & Generate Viral Story Ideas (Talking Character)'}
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
               {lang === 'bm'
-                ? 'Panel 1, 2 & 4 menceritakan kisah tontonan tinggi (cth: kucing bijak/keluarga) untuk umur 12–50 tahun. Panel 3 menyelitkan promosi app + bukti QC, diikuti penjana imej-ke-video 4 × 9s.'
-                : 'Panels 1, 2 & 4 tell a high-retention entertainment story (e.g. clever cat) for ages 12–50. Panel 3 delivers your mid-roll app promo + QC proof, ready for 4 × 9s image-to-video.'}
+                ? 'Watak dalam imej sendiri yang bercakap terus ke kamera (bukan suara latar belakang). Imej 3 memaparkan tangkap layar sebenar app anda.'
+                : 'The on-screen character speaks directly to camera with lip-sync (no off-screen voiceover). Image 3 showcases your real live app screenshot.'}
             </p>
           </div>
           <span className="font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
@@ -307,7 +461,10 @@ export function ImageStudioView({
           <button
             type="button"
             disabled={findingIdeas || planningScript}
-            onClick={() => onFindIdeas(category, customTopic)}
+            onClick={async () => {
+              await onFindIdeas(category, customTopic);
+              setTimeout(() => scrollToStep(3), 120);
+            }}
             className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#2563EB] px-4 text-xs font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap"
           >
             {findingIdeas ? (
@@ -323,7 +480,10 @@ export function ImageStudioView({
             <button
               type="button"
               disabled={planningScript}
-              onClick={() => onBuildScriptSequential(customTopic.trim())}
+              onClick={() => {
+                scrollToStep(4);
+                void onBuildScriptSequential(customTopic.trim());
+              }}
               className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-xs font-medium text-slate-900 transition-colors hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-800"
             >
               {planningScript ? (
@@ -333,6 +493,75 @@ export function ImageStudioView({
               )}
               {pick(UI_COPY.studio.useIdea, lang)}
             </button>
+          )}
+        </div>
+
+        {/* LANGKAH 3: Pilih 1 Idea Cerita (terus auto-bina Babak 1..4 + Imej) */}
+        <div id="studio-step-3" className="scroll-mt-32 mt-6 border-t border-slate-200 pt-5 dark:border-slate-800">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div>
+              <span className="inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-bold text-[#2563EB] dark:bg-blue-950/60 dark:text-blue-400">
+                {lang === 'bm' ? 'LANGKAH 3 / 9' : 'STEP 3 / 9'}
+              </span>
+              <h3 className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {lang === 'bm'
+                  ? '3. Pilih 1 Idea Cerita (Tekan untuk Auto-Bina Babak 1–4 & Imej)'
+                  : '3. Pick 1 Story Idea (Auto-Builds Scenes 1–4 & Images)'}
+              </h3>
+            </div>
+          </div>
+
+          {ideas.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-slate-300 px-4 py-6 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
+              {lang === 'bm'
+                ? 'Tekan butang "Cari Idea Cerita Viral" pada Langkah 2 di atas untuk melihat 3 cadangan cerita terbaik.'
+                : 'Click "Find Viral Story Ideas" in Step 2 above to generate 3 tailored story ideas.'}
+            </p>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-3">
+              {ideas.map((idea) => (
+                <div
+                  key={idea.id}
+                  className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-950/60"
+                >
+                  <div>
+                    <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      {lang === 'bm' ? idea.titleBm : idea.titleEn}
+                    </h4>
+                    <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                      <strong>0–9s:</strong> {lang === 'bm' ? idea.hookBm : idea.hookEn}
+                    </p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                      <strong>9–18s:</strong> {lang === 'bm' ? idea.cliffhangerBm : idea.cliffhangerEn}
+                    </p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                      <strong>27–36s:</strong> {lang === 'bm' ? idea.endingBm : idea.endingEn}
+                    </p>
+                    <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                      {lang === 'bm' ? idea.whyViralBm : idea.whyViralEn}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={planningScript}
+                    onClick={() => {
+                      scrollToStep(4);
+                      void onBuildScriptSequential(
+                        `${idea.titleEn} — Hook: ${idea.hookEn} | Cliffhanger: ${idea.cliffhangerEn} | Ending: ${idea.endingEn}`
+                      );
+                    }}
+                    className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#2563EB] text-xs font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
+                  >
+                    {planningScript && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {planningScript
+                      ? pick(UI_COPY.studio.buildingScript, lang)
+                      : lang === 'bm'
+                        ? 'Pilih & Auto-Bina Babak 1–4'
+                        : 'Select & Auto-Build Scenes 1–4'}
+                  </button>
+                </div>
+              ))}
+            </div>
           )}
         </div>
 
@@ -372,12 +601,12 @@ export function ImageStudioView({
                     <p className="mt-0.5 truncate font-medium">
                       {isDone
                         ? lang === 'bm'
-                          ? 'Siap'
-                          : 'Ready'
+                          ? 'Skrip & Imej Siap'
+                          : 'Script & Image Ready'
                         : isCurrent
                           ? lang === 'bm'
-                            ? 'Menulis BM & EN...'
-                            : 'Writing BM & EN...'
+                            ? 'Menjana Skrip & Imej...'
+                            : 'Building Script & Image...'
                           : lang === 'bm'
                             ? 'Menunggu'
                             : 'Queued'}
@@ -388,129 +617,6 @@ export function ImageStudioView({
             </div>
           </div>
         )}
-
-        {ideas.length > 0 && (
-          <div className="mt-5 grid gap-4 md:grid-cols-3">
-            {ideas.map((idea) => (
-              <div
-                key={idea.id}
-                className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-950/60"
-              >
-                <div>
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                    {lang === 'bm' ? idea.titleBm : idea.titleEn}
-                  </h3>
-                  <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-                    <strong>0–9s:</strong> {lang === 'bm' ? idea.hookBm : idea.hookEn}
-                  </p>
-                  <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-                    <strong>9–18s:</strong> {lang === 'bm' ? idea.cliffhangerBm : idea.cliffhangerEn}
-                  </p>
-                  <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-                    <strong>27–36s:</strong> {lang === 'bm' ? idea.endingBm : idea.endingEn}
-                  </p>
-                  <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                    {lang === 'bm' ? idea.whyViralBm : idea.whyViralEn}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  disabled={planningScript}
-                  onClick={() =>
-                    onBuildScriptSequential(
-                      `${idea.titleEn} — Hook: ${idea.hookEn} | Cliffhanger: ${idea.cliffhangerEn} | Ending: ${idea.endingEn}`
-                    )
-                  }
-                  className="mt-4 inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-900 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
-                >
-                  {planningScript && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  {planningScript
-                    ? pick(UI_COPY.studio.buildingScript, lang)
-                    : pick(UI_COPY.studio.useIdea, lang)}
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Step 2: 4 Visual Styles, Aspect Ratio & Video Resolution */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-            {pick(UI_COPY.studio.styleLabel, lang)}
-          </h2>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
-              {(['9:16', '16:9'] as AspectRatioId[]).map((ratio) => (
-                <button
-                  key={ratio}
-                  type="button"
-                  onClick={() => onUpdateProject({ aspectRatio: ratio })}
-                  className={`rounded-md px-3 py-1 font-mono text-xs font-medium transition-colors tabular-nums ${
-                    project.aspectRatio === ratio
-                      ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100'
-                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
-                  }`}
-                >
-                  {ratio} {ratio === '9:16' ? 'TikTok' : 'Wide'}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
-              {(['360p', '720p'] as VideoQualityId[]).map((q) => (
-                <button
-                  key={q}
-                  type="button"
-                  onClick={() => onUpdateProject({ videoQuality: q })}
-                  className={`rounded-md px-2.5 py-1 font-mono text-xs font-medium transition-colors tabular-nums ${
-                    project.videoQuality === q
-                      ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100'
-                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
-                  }`}
-                >
-                  {q}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {VISUAL_STYLES.map((style) => {
-            const active = project.selectedStyle === style.id;
-            return (
-              <button
-                key={style.id}
-                type="button"
-                onClick={() => onUpdateProject({ selectedStyle: style.id as VisualStyleId })}
-                className={`overflow-hidden rounded-xl border text-left transition-all ${
-                  active
-                    ? 'border-[#2563EB] ring-2 ring-[#2563EB]/20'
-                    : 'border-slate-200 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700'
-                }`}
-              >
-                <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
-                  <img
-                    src={style.previewImage}
-                    alt={lang === 'bm' ? style.labelBm : style.labelEn}
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-                <div className="p-3">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                    {lang === 'bm' ? style.labelBm : style.labelEn}
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                    {lang === 'bm' ? style.descBm : style.descEn}
-                  </p>
-                </div>
-              </button>
-            );
-          })}
-        </div>
       </section>
 
       {studioError && (
@@ -520,14 +626,17 @@ export function ImageStudioView({
         </div>
       )}
 
-      {/* Step 3: 4-Panel Viral TikTok 36s Image-to-Video Campaign Builder */}
+      {/* LANGKAH 4 hingga 7: Babak 1, Babak 2, Babak 3 (Paparan Sebenar App) & Babak 4 — Susunan Satu Persatu Ke Bawah */}
       <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+            <span className="inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-bold text-[#2563EB] dark:bg-blue-950/60 dark:text-blue-400">
+              {lang === 'bm' ? 'LANGKAH 4 – 7 / 9' : 'STEPS 4 – 7 / 9'}
+            </span>
+            <h2 className="mt-1 text-base font-semibold text-slate-900 dark:text-slate-100">
               {lang === 'bm'
-                ? '3. Pembina Kempen TikTok 4 Panel (36 Saat · Imej-ke-Video)'
-                : '3. 4-Panel Viral TikTok 36s Image-to-Video Builder'}
+                ? '4–7. Skrip, Prompt & Imej Setiap Babak (Susunan Satu Persatu)'
+                : '4–7. Scene Scripts, Prompts & Images (One-by-One Flow)'}
             </h2>
             <p className="mt-1 font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
               {panels.length}/4 {lang === 'bm' ? 'skrip' : 'scripts'} · {imagesReadyCount}/4{' '}
@@ -648,9 +757,10 @@ export function ImageStudioView({
               : 'Pick a viral story idea above or enter a custom topic to sequentially generate all 4 scene scripts and bilingual BM & EN prompts.'}
           </div>
         ) : (
-          <div className="mt-5 grid gap-5 lg:grid-cols-2">
+          <div className="mt-5 space-y-5">
             {panels.map((panel) => {
               const num = panel.panelNumber;
+              const stepNum = num + 3; // Babak 1 = Langkah 4, Babak 2 = Langkah 5, Babak 3 = Langkah 6, Babak 4 = Langkah 7
               const media = panelMedia[num];
               const isGenImg = Boolean(generatingPanels[num]);
               const isRenVid = Boolean(renderingPanels[num]);
@@ -670,13 +780,17 @@ export function ImageStudioView({
               return (
                 <div
                   key={num}
-                  className="flex flex-col overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800"
+                  id={`studio-step-${stepNum}`}
+                  className="scroll-mt-32 flex flex-col overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800"
                 >
                   {/* Card Top Bar */}
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-950">
                     <div className="flex items-center gap-2">
+                      <span className="rounded bg-[#2563EB] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                        {lang === 'bm' ? `LANGKAH ${stepNum}` : `STEP ${stepNum}`}
+                      </span>
                       <span className="font-semibold text-slate-900 dark:text-slate-100">
-                        {lang === 'bm' ? `Panel ${num}` : `Panel ${num}`} ·{' '}
+                        {lang === 'bm' ? `Babak ${num}` : `Panel ${num}`} ·{' '}
                         {lang === 'bm' ? slotMeta.bm : slotMeta.en}
                       </span>
                       <span className="font-mono text-slate-500 tabular-nums dark:text-slate-400">
@@ -1068,9 +1182,51 @@ export function ImageStudioView({
           </div>
         )}
 
-        {/* Strict Gate 2 Approval Bar */}
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-5 dark:border-slate-800">
-          <div className="flex items-start gap-2 text-sm">
+        {/* LANGKAH 8: Jana Semua Video Watak Bercakap (Lip-Sync 4 × 9s) */}
+        <div
+          id="studio-step-8"
+          className="scroll-mt-32 mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950"
+        >
+          <div>
+            <span className="inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-bold text-[#2563EB] dark:bg-blue-950/60 dark:text-blue-400">
+              {lang === 'bm' ? 'LANGKAH 8 / 9' : 'STEP 8 / 9'}
+            </span>
+            <h3 className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">
+              {lang === 'bm'
+                ? '8. Jana Video Semua Babak (Watak Bercakap Terus Lip-Sync)'
+                : '8. Render All Scene Videos (Direct Talking Character Lip-Sync)'}
+            </h3>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              {lang === 'bm'
+                ? 'Watak dalam setiap imej akan bercakap terus ke kamera mengikut skrip BM (bukan suara latar belakang).'
+                : 'Characters speak directly to camera in Bahasa Malaysia with lip-sync (no off-screen voiceover).'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onRenderAllVideos}
+            disabled={!allFourImagesReady || anyRenderingVideo}
+            className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#2563EB] px-4 text-xs font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap"
+          >
+            {anyRenderingVideo ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Film className="h-4 w-4" />
+            )}
+            {pick(UI_COPY.video.renderAllClips, lang)}
+          </button>
+        </div>
+
+        {/* LANGKAH 9: Luluskan Semua Imej & Terus ke Studio Video Akhir */}
+        <div
+          id="studio-step-9"
+          className="scroll-mt-32 mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-5 dark:border-slate-800"
+        >
+          <div className="space-y-1">
+            <span className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
+              {lang === 'bm' ? 'LANGKAH 9 / 9' : 'STEP 9 / 9'}
+            </span>
+            <div className="flex items-start gap-2 text-sm">
             {project.gateImagesApproved && allFourImagesReady ? (
               <>
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
@@ -1088,6 +1244,7 @@ export function ImageStudioView({
                 </span>
               </>
             )}
+            </div>
           </div>
 
           <button

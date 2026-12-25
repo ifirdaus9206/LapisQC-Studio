@@ -61,51 +61,43 @@ async function captureLiveAppScreenshot(targetUrl: string): Promise<{
   }
 }
 
+const STRONG_STYLE_DIRECTIVES: Record<'cinematic' | 'comic' | 'photorealistic' | 'stylized3d', string> = {
+  cinematic:
+    'ANAMORPHIC HOLLYWOOD CINEMA FILM STILL, 35mm movie cinematography, moody dramatic teal-and-amber rim lighting, shallow cinema depth of field, subtle film grain, theatrical storytelling composition.',
+  comic:
+    'BOLD 2D COMIC BOOK / MANGA GRAPHIC NOVEL ILLUSTRATION, crisp black ink outlines, vibrant flat cel-shaded colors, dynamic comic action lines, expressive illustrated character art. STRICTLY 2D ILLUSTRATED COMIC ART — NOT a photograph and NOT 3D CGI.',
+  photorealistic:
+    'RAW CANDID REAL-LIFE DSLR / SMARTPHONE PHOTOGRAPH, natural Malaysian daylight, authentic real-world textures, candid documentary realism, sharp real camera lens look. STRICTLY REAL-LIFE PHOTO — NOT cartoon, NOT 3D animation, NOT illustration.',
+  stylized3d:
+    'PIXAR / DISNEY 3D ANIMATED FEATURE FILM RENDER, charming stylized 3D CGI character with big expressive glossy eyes, soft volumetric studio lighting, rich colorful 3D textures, playful animated movie aesthetic. STRICTLY 3D ANIMATED MOVIE STYLE — NOT 2D comic and NOT raw photo.',
+};
+
 export async function POST(req: NextRequest) {
   try {
     const body = requestSchema.parse(await req.json());
     const styleObj = VISUAL_STYLES.find((s) => s.id === body.style) ?? VISUAL_STYLES[0];
+    const strongStyleLead = STRONG_STYLE_DIRECTIVES[body.style] ?? STRONG_STYLE_DIRECTIVES.cinematic;
 
-    const composedPrompt = `${body.prompt}. Style direction: ${styleObj.promptHint}. Composition framed cleanly for ${body.aspectRatio} vertical/horizontal TikTok storytelling with negative space at the bottom for clean captions. Do not render messy or garbled words.`;
-
-    // Untuk Imej 3 (Panel Promosi & Cara Guna App), auto-tangkap layar aplikasi sebenar jika tiada tangkapan skrin dimuat naik
+    // Untuk Imej 3 (Panel Promosi & Cara Guna App), tangkap layar aplikasi sebenar secara langsung supaya klien boleh tampal 100% tepat
     let effectiveScreenshot = body.referenceScreenshot;
     if (body.panelNumber === 3 && !effectiveScreenshot && body.targetUrl) {
       effectiveScreenshot = (await captureLiveAppScreenshot(body.targetUrl)) ?? undefined;
     }
 
-    const hasRefs = Boolean(
-      body.panelNumber === 3 && (body.referenceLogo || effectiveScreenshot)
-    );
+    const liveScreenshotDataUrl = effectiveScreenshot
+      ? `data:${effectiveScreenshot.mimeType};base64,${effectiveScreenshot.dataBase64}`
+      : undefined;
+
+    // Untuk Imej 3 dengan tangkap layar sebenar: jana latar belakang studio bergaya sahaja (tanpa skrin telefon palsu / teks cacat)
+    // supaya tangkap layar aplikasi sebenar boleh dikomposit 100% tepat di atasnya.
+    const composedPrompt =
+      body.panelNumber === 3 && liveScreenshotDataUrl
+        ? `${strongStyleLead} Clean, sleek commercial studio background scene matching ${styleObj.labelEn} mood for a modern Malaysian mobile app showcase. Soft depth-of-field ambient desk/morning glow lighting with clean open center space. DO NOT draw any phone, DO NOT draw any UI, DO NOT render any text or letters anywhere in the image.`
+        : `${strongStyleLead} ${body.prompt}. Extra style nuance: ${styleObj.promptHint}. Main subject is clearly facing the camera with expressive eyes and mouth ready to speak directly to viewers. Framed cleanly for ${body.aspectRatio} storytelling with negative space at the bottom for subtitles. Do not render messy or garbled words.`;
 
     const interaction = await ai.interactions.create({
       model: 'gemini-3.1-flash-lite-image',
-      input: hasRefs
-        ? [
-            ...(body.referenceLogo
-              ? [
-                  {
-                    type: 'image' as const,
-                    mime_type: body.referenceLogo.mimeType,
-                    data: body.referenceLogo.dataBase64,
-                  },
-                ]
-              : []),
-            ...(effectiveScreenshot
-              ? [
-                  {
-                    type: 'image' as const,
-                    mime_type: effectiveScreenshot.mimeType,
-                    data: effectiveScreenshot.dataBase64,
-                  },
-                ]
-              : []),
-            {
-              type: 'text' as const,
-              text: `Using the attached official brand logo and real live app screenshot cleanly displayed inside a sleek modern smartphone mockup being demonstrated in-hand (showing clearly how to use the app screen step-by-step), create this high-trust commercial promo scene: ${composedPrompt}`,
-            },
-          ]
-        : composedPrompt,
+      input: composedPrompt,
       response_format: {
         type: 'image',
         aspect_ratio: body.aspectRatio,
@@ -123,6 +115,7 @@ export async function POST(req: NextRequest) {
       mimeType,
       dataBase64: img.data,
       dataUrl: `data:${mimeType};base64,${img.data}`,
+      ...(liveScreenshotDataUrl ? { liveScreenshotDataUrl } : {}),
     });
   } catch (err) {
     const formatted = formatGeminiError(err);
