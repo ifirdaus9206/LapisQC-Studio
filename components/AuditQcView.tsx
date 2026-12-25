@@ -131,7 +131,7 @@ export function AuditQcView({
 }: AuditQcViewProps) {
   const [layerFilter, setLayerFilter] = useState<'all' | QcLayerId>('all');
   const [severityFilter, setSeverityFilter] = useState<'all' | QcSeverityId>('all');
-  const [statusFilter, setStatusFilter] = useState<'all' | QcStatusId>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | QcStatusId>('open');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<'severity' | 'status'>('severity');
   const [showBothLangs, setShowBothLangs] = useState(false);

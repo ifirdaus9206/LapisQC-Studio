@@ -96,6 +96,12 @@ export function QcCodeFixPanel({
   const [commitResults, setCommitResults] = useState<
     Record<string, { commitSha: string; commitUrl: string }>
   >({});
+  const [lastCommitBanner, setLastCommitBanner] = useState<{
+    title: string;
+    filePath: string;
+    commitSha: string;
+    commitUrl: string;
+  } | null>(null);
   const [githubErrors, setGithubErrors] = useState<Record<string, string>>({});
   const [rerunningAudit, setRerunningAudit] = useState(false);
 
@@ -207,6 +213,12 @@ export function QcCodeFixPanel({
         ...prev,
         [s.issueId]: { commitSha: data.commitSha, commitUrl: data.commitUrl },
       }));
+      setLastCommitBanner({
+        title: s.issueTitle,
+        filePath: patch.filePath,
+        commitSha: data.commitSha,
+        commitUrl: data.commitUrl,
+      });
       setPreviews((prev) => {
         const next = { ...prev };
         delete next[s.issueId];
@@ -413,9 +425,55 @@ export function QcCodeFixPanel({
               </p>
             </div>
 
-            {/* Individual Auto-Fix Patch Cards */}
+            {lastCommitBanner && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+                <div className="flex flex-wrap items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  <span>
+                    {lang === 'bm'
+                      ? `Selesai dibaiki & hilang dari senarai isu terbuka: "${lastCommitBanner.title}" (${lastCommitBanner.filePath})`
+                      : `Fixed & removed from open list: "${lastCommitBanner.title}" (${lastCommitBanner.filePath})`}
+                  </span>
+                  <a
+                    href={lastCommitBanner.commitUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-mono font-semibold underline hover:text-emerald-950"
+                  >
+                    {lastCommitBanner.commitSha} <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+                {onRerunAudit && (
+                  <button
+                    type="button"
+                    disabled={rerunningAudit || auditing}
+                    onClick={handleRerunAuditInPlace}
+                    className="inline-flex h-7 items-center gap-1.5 rounded-md bg-emerald-700 px-2.5 text-[11px] font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      className={`h-3 w-3 ${rerunningAudit || auditing ? 'animate-spin' : ''}`}
+                    />
+                    {rerunningAudit || auditing
+                      ? lang === 'bm'
+                        ? 'Sedang Audit Semula...'
+                        : 'Re-auditing...'
+                      : lang === 'bm'
+                        ? 'Jalankan Audit Semula'
+                        : 'Re-run Audit'}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Individual Auto-Fix Patch Cards (automatically hide fixed issues when scope === 'open') */}
             <div className="space-y-3">
-              {report.suggestions.map((s, idx) => {
+              {report.suggestions
+                .filter((s) => {
+                  if (scope === 'all') return true;
+                  const linked = qcItems.find((item) => item.id === s.issueId);
+                  return linked ? linked.status !== 'fixed' : true;
+                })
+                .map((s, idx) => {
                 const isOpen = activeExpandedId === s.issueId;
                 const linkedItem = qcItems.find((item) => item.id === s.issueId);
                 const layerMeta = QC_LAYERS.find((l) => l.id === s.layer);
