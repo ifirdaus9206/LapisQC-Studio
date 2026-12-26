@@ -123,9 +123,10 @@ export async function savePanelVideoToVault(
   videoBlob: Blob
 ): Promise<void> {
   const existing = await idbGet<StoredPanelAsset>(panelKey(projectId, panelNumber));
-  if (!existing) return;
   await idbSet<StoredPanelAsset>(panelKey(projectId, panelNumber), {
-    ...existing,
+    dataUrl: existing?.dataUrl ?? '',
+    dataBase64: existing?.dataBase64 ?? '',
+    mimeType: existing?.mimeType ?? 'image/png',
     videoBlob,
   });
 }

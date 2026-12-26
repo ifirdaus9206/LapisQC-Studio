@@ -34,6 +34,7 @@ import { db, logOut, signInWithGoogle } from '@/lib/firebase';
 import { handleFirestoreError, OperationType } from '@/lib/firestoreErrors';
 import { pick, UI_COPY } from '@/lib/i18n';
 import { composeRealAppPromoPanel3 } from '@/lib/panel3Composite';
+import { renderRealScreenshotPromoVideo } from '@/lib/panel3VideoMaker';
 import {
   clearProjectVault,
   loadProjectVault,
@@ -1532,26 +1533,54 @@ export function WorkspaceShell() {
     setRenderingPanels((prev) => ({ ...prev, [panelNumber]: true }));
     setVideoError(null);
     try {
-      const res = await fetch('/api/media/video', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          imageBase64: media.dataBase64,
-          imageMimeType: media.mimeType || 'image/png',
-          motionPrompt: panel.videoMotionPrompt,
-          spokenDialogueBm: panel.voiceoverBm || panel.captionBm || '',
-          panelNumber,
-          aspectRatio: activeProject.aspectRatio,
-          resolution: activeProject.videoQuality,
-          durationSeconds: Math.max(2, Math.min(120, Math.round(panel.durationSeconds || 9))),
-          platformLabel: getSocialPlatformLabel(activeProject.socialPlatform, 'en'),
-        }),
-      });
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({ error: 'Video generation failed.' }));
-        throw new Error(errData.error || 'Video generation failed.');
+      let blob: Blob;
+
+      // Babak 3 (App Promo & Trust Proof): Render PIXEL-EXACT video directly from REAL app screenshots
+      // so AI video generation NEVER distorts/hallucinates the app UI (and costs RM0 API credit!).
+      if (panelNumber === 3) {
+        const realShots = screenshots.map((s) => s.dataUrl).filter(Boolean);
+        const fallbackShot = media?.dataUrl ? [media.dataUrl] : [];
+        const shotList = realShots.length > 0 ? realShots : fallbackShot;
+        if (shotList.length > 0) {
+          blob = await renderRealScreenshotPromoVideo({
+            screenshotDataUrls: shotList,
+            logoDataUrl: brandLogo?.dataUrl ?? null,
+            appName: activeProject.appName || 'Bersama FZ App',
+            targetDomain: activeProject.targetDomain || activeProject.targetUrl || 'fzhab.online',
+            aspectRatio: activeProject.aspectRatio,
+            durationSeconds: Math.max(4, Math.min(20, Math.round(panel.durationSeconds || 9))),
+            steps: panel.howToSteps,
+            fallbackCaption: panel.onScreenTextBm || panel.captionBm || '',
+          });
+        } else {
+          throw new Error(
+            lang === 'bm'
+              ? 'Sila pastikan sekurang-kurangnya 1 tangkapan skrin app sebenar ada di Tab 1 untuk Video 3.'
+              : 'Please upload or auto-capture at least 1 real app screenshot in Tab 1 for Video 3.'
+          );
+        }
+      } else {
+        const res = await fetch('/api/media/video', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            imageBase64: media.dataBase64,
+            imageMimeType: media.mimeType || 'image/png',
+            motionPrompt: panel.videoMotionPrompt,
+            spokenDialogueBm: panel.voiceoverBm || panel.captionBm || '',
+            panelNumber,
+            aspectRatio: activeProject.aspectRatio,
+            resolution: activeProject.videoQuality,
+            durationSeconds: Math.max(2, Math.min(120, Math.round(panel.durationSeconds || 9))),
+            platformLabel: getSocialPlatformLabel(activeProject.socialPlatform, 'en'),
+          }),
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({ error: 'Video generation failed.' }));
+          throw new Error(errData.error || 'Video generation failed.');
+        }
+        blob = await res.blob();
       }
-      const blob = await res.blob();
       const videoUrl = URL.createObjectURL(blob);
       setPanelMedia((prev) => ({
         ...prev,
