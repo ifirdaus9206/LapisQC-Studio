@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -14,6 +14,8 @@ import {
   Save,
   Sliders,
   Square,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import {
   AspectRatioId,
@@ -125,6 +127,9 @@ export function VideoStudioView({
   const [savingConfig, setSavingConfig] = useState(false);
 
   const [playingSeq, setPlayingSeq] = useState(false);
+  const [previewMuted, setPreviewMuted] = useState(false);
+  const bgmAudioRef = useRef<HTMLAudioElement | null>(null);
+  const ttsAudioRef = useRef<HTMLAudioElement | null>(null);
   const [seqIndex, setSeqIndex] = useState(0);
   const [elapsedInClip, setElapsedInClip] = useState(0);
   const [promptView, setPromptView] = useState<LanguageMode>('both');
@@ -163,6 +168,32 @@ export function VideoStudioView({
     }, 1000);
     return () => clearInterval(tick);
   }, [playingSeq, seqIndex, liveSchedule]);
+
+  // Sync background music (BGM) and BM voiceover (TTS) with Sequential Preview playback
+  useEffect(() => {
+    const bgmEl = bgmAudioRef.current;
+    const ttsEl = ttsAudioRef.current;
+    if (bgmEl) {
+      bgmEl.muted = previewMuted;
+      bgmEl.volume = 0.28;
+      if (playingSeq && bgmUrl) {
+        if (seqIndex === 0 && elapsedInClip === 0) bgmEl.currentTime = 0;
+        void bgmEl.play().catch(() => {});
+      } else {
+        bgmEl.pause();
+      }
+    }
+    if (ttsEl) {
+      ttsEl.muted = previewMuted;
+      ttsEl.volume = 1.0;
+      if (playingSeq && ttsBmUrl) {
+        if (seqIndex === 0 && elapsedInClip === 0) ttsEl.currentTime = 0;
+        void ttsEl.play().catch(() => {});
+      } else {
+        ttsEl.pause();
+      }
+    }
+  }, [playingSeq, previewMuted, bgmUrl, ttsBmUrl, seqIndex, elapsedInClip]);
 
   if (!project.gateImagesApproved) {
     return (
@@ -505,6 +536,25 @@ export function VideoStudioView({
 
             <button
               type="button"
+              onClick={() => setPreviewMuted((m) => !m)}
+              className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors whitespace-nowrap ${
+                previewMuted
+                  ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+                  : 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+              }`}
+            >
+              {previewMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+              {previewMuted
+                ? lang === 'bm'
+                  ? 'Bunyi Bisu'
+                  : 'Muted'
+                : lang === 'bm'
+                  ? 'Bunyi & Muzik ON'
+                  : 'Sound & Music ON'}
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
                 if (playingSeq) {
                   setPlayingSeq(false);
@@ -566,7 +616,7 @@ export function VideoStudioView({
                     key={activeMedia.videoUrl}
                     src={activeMedia.videoUrl}
                     autoPlay
-                    muted
+                    muted={previewMuted}
                     playsInline
                     loop
                     controls={!playingSeq}
@@ -669,7 +719,28 @@ export function VideoStudioView({
             </div>
           </div>
         )}
+
+        {/* Hidden synced audio players for BGM & TTS during Sequential Preview */}
+        {bgmUrl && <audio ref={bgmAudioRef} src={bgmUrl} loop preload="auto" className="hidden" />}
+        {ttsBmUrl && <audio ref={ttsAudioRef} src={ttsBmUrl} preload="auto" className="hidden" />}
       </section>
+
+      {/* Gaya CapCut Web (capcut.com): Garis Masa Melintang + Eksport 1 Video TERUS DI BAWAH MONITOR */}
+      {onExportedFinalVideo && (
+        <CapCutTimelineEditor
+          project={project}
+          panels={panels}
+          panelMedia={panelMedia}
+          logo={logo}
+          bgmUrl={bgmUrl}
+          ttsBmUrl={ttsBmUrl}
+          finalVideoUrl={finalVideoUrl}
+          finalVideoResolution={finalVideoResolution}
+          aspectRatio={aspectDraft}
+          lang={lang}
+          onExportedFinalVideo={onExportedFinalVideo}
+        />
+      )}
 
       {videoError && (
         <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
@@ -769,23 +840,6 @@ export function VideoStudioView({
           );
         })}
       </section>
-
-      {/* Fasa 3: Editor Garis Masa Gaya CapCut + Pilihan Eksport 720p / 1080p (Panel Audio Pendua Lama Dibuang) */}
-      {onExportedFinalVideo && (
-        <CapCutTimelineEditor
-          project={project}
-          panels={panels}
-          panelMedia={panelMedia}
-          logo={logo}
-          bgmUrl={bgmUrl}
-          ttsBmUrl={ttsBmUrl}
-          finalVideoUrl={finalVideoUrl}
-          finalVideoResolution={finalVideoResolution}
-          aspectRatio={aspectDraft}
-          lang={lang}
-          onExportedFinalVideo={onExportedFinalVideo}
-        />
-      )}
 
       {/* Fasa 4: Peti Hasil Rapi Mengikut Projek */}
       {onClearVault && (
