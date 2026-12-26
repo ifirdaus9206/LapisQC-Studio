@@ -676,13 +676,17 @@ export function WorkspaceShell() {
           ? data.detectedAppName || activeProject.appName
           : activeProject.appName;
 
+      const mergedSummary = computeQcSummary(merged);
+      const appMergedSummary = computeQcSummary(merged.filter((i) => i.layer !== 'playstore'));
+      const autoApprovedQc = appMergedSummary.criticalOpen + appMergedSummary.visualOpen === 0;
+
       await persistProjectPatch({
         appName: clampStr(nextName, FIELD_LIMITS.appName),
         targetUrl: clampStr(activeProject.targetUrl, FIELD_LIMITS.targetUrl),
         targetDomain: clampStr(activeProject.targetDomain, FIELD_LIMITS.targetDomain),
-        gateQcApproved: false,
-        gateImagesApproved: false,
-        qcSummary: computeQcSummary(merged),
+        gateQcApproved: autoApprovedQc,
+        gateImagesApproved: autoApprovedQc ? activeProject.gateImagesApproved : false,
+        qcSummary: mergedSummary,
       });
     } catch (err) {
       setAuditError(err instanceof Error ? err.message : String(err));
@@ -713,8 +717,8 @@ export function WorkspaceShell() {
       );
       setQcItems(nextList);
       const nextSummary = computeQcSummary(nextList);
-      const stillApproved =
-        activeProject.gateQcApproved && nextSummary.criticalOpen + nextSummary.visualOpen === 0;
+      const nextAppSummary = computeQcSummary(nextList.filter((i) => i.layer !== 'playstore'));
+      const stillApproved = nextAppSummary.criticalOpen + nextAppSummary.visualOpen === 0;
       await persistProjectPatch({
         qcSummary: nextSummary,
         gateQcApproved: stillApproved,
@@ -759,8 +763,8 @@ export function WorkspaceShell() {
       ];
       setQcItems(nextList);
       const nextSummary = computeQcSummary(nextList);
-      const stillApproved =
-        activeProject.gateQcApproved && nextSummary.criticalOpen + nextSummary.visualOpen === 0;
+      const nextAppSummary = computeQcSummary(nextList.filter((i) => i.layer !== 'playstore'));
+      const stillApproved = nextAppSummary.criticalOpen + nextAppSummary.visualOpen === 0;
       await persistProjectPatch({
         qcSummary: nextSummary,
         gateQcApproved: stillApproved,
@@ -801,7 +805,8 @@ export function WorkspaceShell() {
   async function handleApproveQcGate() {
     if (!activeProject) return;
     const summary = computeQcSummary(qcItems);
-    if (qcItems.length === 0 || summary.criticalOpen + summary.visualOpen > 0) return;
+    const appSummary = computeQcSummary(qcItems.filter((i) => i.layer !== 'playstore'));
+    if (appSummary.criticalOpen + appSummary.visualOpen > 0) return;
     await persistProjectPatch({
       gateQcApproved: true,
       qcSummary: summary,
