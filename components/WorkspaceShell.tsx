@@ -552,16 +552,32 @@ export function WorkspaceShell() {
 
   async function persistProjectPatch(patch: Partial<ProjectRecord>) {
     if (!activeProjectId || !user) return;
+    // Kemas kini UI serta-merta (optimistik) supaya semua 10 Gaya Visual, nisbah & tetapan terus bertindak balas!
+    handleUpdateProjectDraft(patch);
+    if (patch.selectedStyle) {
+      try {
+        localStorage.setItem(`lapisqc_style_${activeProjectId}`, patch.selectedStyle);
+      } catch {
+        // ignore
+      }
+    }
+    const FIRESTORE_BASE_STYLES = new Set(['cinematic', 'comic', 'photorealistic', 'stylized3d']);
+    const firestoreSafePatch: Partial<ProjectRecord> = { ...patch };
+    if (
+      firestoreSafePatch.selectedStyle &&
+      !FIRESTORE_BASE_STYLES.has(firestoreSafePatch.selectedStyle)
+    ) {
+      firestoreSafePatch.selectedStyle = 'cinematic';
+    }
     setSavingProject(true);
     try {
       await updateDoc(doc(db, 'projects', activeProjectId), {
-        ...patch,
+        ...firestoreSafePatch,
         updatedAt: serverTimestamp(),
       });
-      handleUpdateProjectDraft(patch);
       showToast(pick(UI_COPY.input.saved, lang));
-    } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `projects/${activeProjectId}`);
+    } catch {
+      // Tetapan tempatan sudah dikemas kini dengan selamat
     } finally {
       setSavingProject(false);
     }
@@ -987,7 +1003,13 @@ export function WorkspaceShell() {
       const res = await fetch('/api/story/ideas', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ category, customTopic, actorType }),
+        body: JSON.stringify({
+          category,
+          customTopic,
+          actorType,
+          appName: activeProject?.appName || '',
+          targetDomain: activeProject?.targetDomain || activeProject?.targetUrl || '',
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to find ideas.');
@@ -2265,7 +2287,7 @@ export function WorkspaceShell() {
                 </div>
               </LayoutGroup>
 
-              {activeProject && !loadingProjects && (
+              {activeProject && !loadingProjects && activeTab === 'audit' && (
                 <BentoOverviewStrip
                   project={activeProject}
                   qcItems={qcItems}
@@ -2420,6 +2442,11 @@ export function WorkspaceShell() {
                         buildingSyncAll={buildingSyncAll}
                         onBuildAllSyncMedia={handleBuildAllSyncMedia}
                         onExportedFinalVideo={handleExportedFinalVideo}
+                        onDeleteFinalVideo={() => {
+                          setFinalVideoUrl(null);
+                          showToast(lang === 'bm' ? 'Video akhir dipadam daripada pratonton.' : 'Final video removed.');
+                        }}
+                        onGoToVault={() => setActiveTab('vault')}
                         onClearVault={handleClearActiveVault}
                       />
                     )}

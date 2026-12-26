@@ -7,6 +7,8 @@ const requestSchema = z.object({
   category: z.string().min(1).max(80),
   customTopic: z.string().max(300).optional().default(''),
   actorType: z.enum(['human', 'cat', 'cartoon3d']).optional().default('human'),
+  appName: z.string().max(120).optional().default(''),
+  targetDomain: z.string().max(200).optional().default(''),
 });
 
 interface RawIdea {
@@ -16,6 +18,8 @@ interface RawIdea {
   hookEn?: string;
   cliffhangerBm?: string;
   cliffhangerEn?: string;
+  promoBm?: string;
+  promoEn?: string;
   endingBm?: string;
   endingEn?: string;
   whyViralBm?: string;
@@ -33,17 +37,26 @@ export async function POST(req: NextRequest) {
           ? 'MAIN SPEAKER LOCK: A single expressive 3D ANIMATED CHARACTER talking directly to camera in TikTok storytime style. Keep the exact same 3D character from Scene 1 to Scene 4.'
           : 'MAIN SPEAKER LOCK: A single relatable REAL MALAYSIAN HUMAN speaker talking directly to camera in authentic TikTok UGC storytime style (everyday life, family, work, or relatable twist). STRICTLY ZERO CATS and ZERO ANIMALS anywhere in the story!';
 
+    const cleanApp = body.appName.trim() || 'aplikasi pintar kami';
+    const cleanDomain =
+      body.targetDomain.trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '') || 'fzhab.online';
+
     const interaction = await ai.interactions.create({
       model: 'gemini-3.5-flash-lite',
       input: `You are a viral TikTok story researcher for Malaysia/Southeast Asia & global audiences aged 12 to 50.
 Category: "${body.category}"
 User custom topic hint (optional): "${body.customTopic || 'None'}"
+App to promote in Scene 3 & Scene 4 CTA: "${cleanApp}" (Domain: "${cleanDomain}")
 ${actorDirective}
 
-Find/propose 3 COMPLETELY ORIGINAL, high-retention 36-second TikTok UGC storytime concepts (DO NOT mention any app, software, website, or product in these stories! They will be used for Clips 1, 2, and 4 as ONE SINGLE UNBROKEN STORY told by the EXACT SAME speaker to camera, while an app promo is inserted as a mid-roll break in Clip 3).
+Find/propose 3 COMPLETELY ORIGINAL, high-retention 36-second TikTok UGC storytime concepts:
+- Scene 1 (Hook) & Scene 2 (Cliffhanger): Pure engaging story by the main speaker (DO NOT mention the app yet).
+- Scene 3 (App Promo & Trust Proof): Smooth mid-roll transition introducing "${cleanApp}" with real app screen proof and inviting viewers to try it free at "${cleanDomain}".
+- Scene 4 (Ending Payoff + Strong Domain CTA): Resolve the exact cliffhanger from Scene 2 by the SAME speaker AND pull viewers directly to visit "${cleanDomain}"!
 
 CONTINUITY RULE (CRITICAL):
-- Scene 1 (Hook), Scene 2 (Cliffhanger), and Scene 4 (Ending Payoff) MUST be ONE continuous story with the EXACT SAME character, SAME location, and SAME storyline — NEVER switch to a different story or different character in Scene 2 or Scene 4!
+- Scene 1, Scene 2, and Scene 4 MUST be ONE continuous story with the EXACT SAME character, SAME location, and SAME storyline — NEVER switch to a different story or character!
+- Scene 3 AND Scene 4 MUST clearly promote "${cleanApp}" and mention "${cleanDomain}" so viewers know the app and visit the domain!
 
 Return ONLY valid JSON with this exact shape:
 {
@@ -55,8 +68,10 @@ Return ONLY valid JSON with this exact shape:
       "hookEn": "Scene 1 (0-9s): Visual hook & first spoken line (max 15 words)",
       "cliffhangerBm": "Babak 2 (9-18s): Sambungan terus cerita Babak 1 hingga puncak suspens/lucu (maks 15 patah perkataan)",
       "cliffhangerEn": "Scene 2 (9-18s): Direct continuation of Scene 1 into cliffhanger (max 15 words)",
-      "endingBm": "Babak 4 (27-36s): Penamat sebenar kepada konflik Babak 2 oleh watak yang sama (maks 15 patah perkataan)",
-      "endingEn": "Scene 4 (27-36s): Direct resolution of Scene 2 cliffhanger by the exact same speaker (max 15 words)",
+      "promoBm": "Babak 3 (18-27s): Promosi ${cleanApp} tunjuk skrin sebenar & ajak cuba percuma di ${cleanDomain} (maks 15 patah perkataan)",
+      "promoEn": "Scene 3 (18-27s): Promote ${cleanApp} with real screen proof & invite to ${cleanDomain} (max 15 words)",
+      "endingBm": "Babak 4 (27-36s): Penamat konflik Babak 2 + ajakan kuat layari ${cleanDomain} sekarang (maks 15 patah perkataan)",
+      "endingEn": "Scene 4 (27-36s): Direct resolution of Scene 2 + strong CTA to visit ${cleanDomain} (max 15 words)",
       "whyViralBm": "1 ayat sebab cerita ini tarik umur 12-50 tahun",
       "whyViralEn": "1 sentence why ages 12-50 watch till the end"
     }
@@ -75,6 +90,12 @@ Return ONLY valid JSON with this exact shape:
       hookEn: clampStr(idea.hookEn, 400),
       cliffhangerBm: clampStr(idea.cliffhangerBm, 400),
       cliffhangerEn: clampStr(idea.cliffhangerEn, 400),
+      promoBm:
+        clampStr(idea.promoBm, 400) ||
+        `Tengok skrin sebenar ${cleanApp} — cuba percuma sekarang di ${cleanDomain}!`,
+      promoEn:
+        clampStr(idea.promoEn, 400) ||
+        `See the real ${cleanApp} screen — try it free now at ${cleanDomain}!`,
       endingBm: clampStr(idea.endingBm, 400),
       endingEn: clampStr(idea.endingEn, 400),
       whyViralBm: clampStr(idea.whyViralBm, 280),

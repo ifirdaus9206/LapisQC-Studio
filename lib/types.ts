@@ -282,6 +282,8 @@ export interface ViralIdeaOption {
   hookEn: string;
   cliffhangerBm: string;
   cliffhangerEn: string;
+  promoBm?: string;
+  promoEn?: string;
   endingBm: string;
   endingEn: string;
   whyViralBm: string;

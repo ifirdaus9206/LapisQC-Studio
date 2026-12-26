@@ -167,7 +167,8 @@ export function ImageStudioView({
   }
 
   async function handleSelectIdeaAndAutoAdvance(idea: ViralIdeaOption) {
-    const summary = `${idea.titleBm} — Hook: ${idea.hookBm} | Cliffhanger: ${idea.cliffhangerBm} | Ending: ${idea.endingBm}`;
+    const promoPart = idea.promoBm ? ` | Babak 3 Promosi App: ${idea.promoBm}` : '';
+    const summary = `${idea.titleBm} — Babak 1: ${idea.hookBm} | Babak 2: ${idea.cliffhangerBm}${promoPart} | Babak 4 Penamat & CTA: ${idea.endingBm}`;
     setStep(2);
     await onBuildScriptSequential(summary);
   }
@@ -306,15 +307,15 @@ export function ImageStudioView({
                 ))}
               </div>
             </div>
-            <div className="mt-2 flex flex-nowrap gap-2 overflow-x-auto pb-1">
+            <div className="mt-2 flex flex-wrap gap-2">
               {VISUAL_STYLES.map((st) => (
                 <button
                   key={st.id}
                   type="button"
                   onClick={() => onUpdateProject({ selectedStyle: st.id as VisualStyleId })}
-                  className={`shrink-0 rounded-xl border px-3 py-2 text-xs font-semibold transition-all ${
+                  className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-all ${
                     project.selectedStyle === st.id
-                      ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                      ? 'border-[#2563EB] bg-[#2563EB] text-white shadow-sm'
                       : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200'
                   }`}
                 >
@@ -377,8 +378,13 @@ export function ImageStudioView({
                       <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
                         <strong>Babak 2:</strong> {idea.cliffhangerBm}
                       </p>
+                      <p className="mt-1 rounded-md bg-emerald-50 px-2 py-1 text-[11px] text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                        <strong>Babak 3 (Promosi App):</strong>{' '}
+                        {idea.promoBm ||
+                          `Tunjuk skrin sebenar ${project.appName || 'app'} & ajak layari ${project.targetDomain || 'fzhab.online'}`}
+                      </p>
                       <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
-                        <strong>Babak 4:</strong> {idea.endingBm}
+                        <strong>Babak 4 (Penamat &amp; Domain):</strong> {idea.endingBm}
                       </p>
                     </div>
                     <button

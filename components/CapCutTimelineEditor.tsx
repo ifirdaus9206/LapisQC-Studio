@@ -39,6 +39,8 @@ interface CapCutTimelineEditorProps {
   aspectRatio: AspectRatioId;
   lang: UiLang;
   onExportedFinalVideo: (blob: Blob, resolution: ExportResolution, mimeType: string) => Promise<void>;
+  onDeleteFinalVideo?: () => void;
+  onGoToVault?: () => void;
 }
 
 function loadImg(src: string): Promise<HTMLImageElement> {
@@ -219,6 +221,8 @@ export function CapCutTimelineEditor({
   aspectRatio,
   lang,
   onExportedFinalVideo,
+  onDeleteFinalVideo,
+  onGoToVault,
 }: CapCutTimelineEditorProps) {
   const [clipOrder, setClipOrder] = useState<Array<1 | 2 | 3 | 4>>([1, 2, 3, 4]);
   const [trimSeconds, setTrimSeconds] = useState<Record<number, number>>({
@@ -1100,19 +1104,40 @@ export function CapCutTimelineEditor({
                   : `Final Combined Video (${finalVideoResolution || exportRes}) — Ready to Download`}
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() =>
-                triggerDownload(
-                  finalVideoUrl,
-                  `${(project.appName || 'bersama-fz').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-lengkap-${finalVideoResolution || exportRes}.mp4`
-                )
-              }
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700"
-            >
-              <Download className="h-4 w-4" />
-              <span>{lang === 'bm' ? 'Muat Turun Video Lengkap' : 'Download Final Video'}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  triggerDownload(
+                    finalVideoUrl,
+                    `${(project.appName || 'bersama-fz').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-lengkap-${finalVideoResolution || exportRes}.mp4`
+                  )
+                }
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-xs font-semibold text-white hover:bg-emerald-700"
+              >
+                <Download className="h-4 w-4" />
+                <span>{lang === 'bm' ? 'Muat Turun MP4' : 'Download MP4'}</span>
+              </button>
+              {onGoToVault && (
+                <button
+                  type="button"
+                  onClick={onGoToVault}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                >
+                  <span>📦 {lang === 'bm' ? 'Pindah ke Simpanan (Tab 5)' : 'Open Vault (Tab 5)'}</span>
+                </button>
+              )}
+              {onDeleteFinalVideo && (
+                <button
+                  type="button"
+                  onClick={onDeleteFinalVideo}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-red-300 bg-red-50 px-3 text-xs font-semibold text-red-700 hover:bg-red-100 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300"
+                >
+                  <X className="h-4 w-4" />
+                  <span>{lang === 'bm' ? 'Padam Video' : 'Delete Video'}</span>
+                </button>
+              )}
+            </div>
           </div>
           <video
             src={finalVideoUrl}

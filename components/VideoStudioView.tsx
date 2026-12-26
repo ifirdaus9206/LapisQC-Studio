@@ -66,6 +66,8 @@ interface VideoStudioViewProps {
   buildingSyncAll?: boolean;
   onBuildAllSyncMedia?: () => Promise<void>;
   onExportedFinalVideo?: (blob: Blob, resolution: '720p' | '1080p', mimeType: string) => Promise<void>;
+  onDeleteFinalVideo?: () => void;
+  onGoToVault?: () => void;
   onClearVault?: () => Promise<void>;
 }
 
@@ -92,6 +94,8 @@ export function VideoStudioView({
   buildingSyncAll,
   onBuildAllSyncMedia,
   onExportedFinalVideo,
+  onDeleteFinalVideo,
+  onGoToVault,
   onClearVault,
 }: VideoStudioViewProps) {
   const initialTotal = project.targetVideoDurationSeconds ?? 36;
@@ -295,9 +299,9 @@ export function VideoStudioView({
           </div>
         )}
 
-        {/* CENTER MONITOR (1 SKRIN PRATONTON TUNGGAL DENGAN 1 SUARA BERSIH) */}
+        {/* CENTER MONITOR (1 SKRIN PRATONTON TUNGGAL DENGAN 1 SUARA BERSIH — TENGAH KEMAS DI TELEFON) */}
         <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-center">
-          <div className="flex flex-col items-center">
+          <div className="min-w-0 w-full flex flex-col items-center">
             <div
               className={`w-full overflow-hidden rounded-xl border border-slate-700/80 bg-black shadow-lg ${
                 aspectDraft === '16:9' ? 'max-w-[460px]' : 'max-w-[260px]'
@@ -490,6 +494,8 @@ export function VideoStudioView({
           aspectRatio={aspectDraft}
           lang={lang}
           onExportedFinalVideo={onExportedFinalVideo}
+          onDeleteFinalVideo={onDeleteFinalVideo}
+          onGoToVault={onGoToVault}
         />
       )}
 
