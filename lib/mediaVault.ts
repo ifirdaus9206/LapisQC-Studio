@@ -168,10 +168,14 @@ export async function saveProjectAudioToVault(
 
 export async function saveFinalVideoToVault(
   projectId: string,
-  video: StoredFinalVideo
+  video: StoredFinalVideo,
+  addToArchive = true
 ): Promise<StoredArchivedVideo[]> {
   await idbSet<StoredFinalVideo>(finalVideoKey(projectId), video);
   const existing = (await idbGet<StoredArchivedVideo[]>(videoArchiveKey(projectId))) ?? [];
+  if (!addToArchive) {
+    return existing;
+  }
   const d = new Date(video.createdAt);
   const dateStr = d.toISOString().slice(0, 10);
   const sameDayCount = existing.filter((v) => v.dateStr === dateStr).length + 1;
@@ -186,6 +190,16 @@ export async function saveFinalVideoToVault(
     createdAt: video.createdAt,
   };
   const next = [entry, ...existing].slice(0, 10);
+  await idbSet<StoredArchivedVideo[]>(videoArchiveKey(projectId), next);
+  return next;
+}
+
+export async function deleteArchivedVideoFromVault(
+  projectId: string,
+  archiveId: string
+): Promise<StoredArchivedVideo[]> {
+  const existing = (await idbGet<StoredArchivedVideo[]>(videoArchiveKey(projectId))) ?? [];
+  const next = existing.filter((item) => item.id !== archiveId);
   await idbSet<StoredArchivedVideo[]>(videoArchiveKey(projectId), next);
   return next;
 }

@@ -721,8 +721,8 @@ export function CapCutTimelineEditor({
             <div className="flex flex-wrap gap-1.5">
               {(
                 [
-                  { id: 'character_only' as const, label: '🗣️ Watak' },
-                  { id: 'tts_only' as const, label: '🎙️ Suara BM' },
+                  { id: 'character_only' as const, label: '🗣️ Suara Asli Klip' },
+                  { id: 'tts_only' as const, label: '🎙️ 1 Suara Sekata (1–4 Sama)' },
                   { id: 'both' as const, label: '🔊 Gabung' },
                 ] as const
               ).map((opt) => (

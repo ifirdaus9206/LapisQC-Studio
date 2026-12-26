@@ -9,6 +9,7 @@ import {
   Film,
   FolderArchive,
   PlusCircle,
+  Trash2,
 } from 'lucide-react';
 import { ProjectRecord, UiLang } from '@/lib/types';
 import { triggerDownload } from '@/lib/mediaClient';
@@ -20,6 +21,7 @@ interface FinishedVideoVaultViewProps {
   lang: UiLang;
   onStartFreshVideo: () => Promise<void>;
   onGoToVideoEditor: () => void;
+  onDeleteArchivedVideo?: (archiveId: string) => Promise<void>;
 }
 
 function formatRemainingTo24h(createdAt: number, nowMs: number): { ready: boolean; label: string } {
@@ -39,6 +41,7 @@ export function FinishedVideoVaultView({
   lang,
   onStartFreshVideo,
   onGoToVideoEditor,
+  onDeleteArchivedVideo,
 }: FinishedVideoVaultViewProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [resetting, setResetting] = useState(false);
@@ -192,6 +195,18 @@ export function FinishedVideoVaultView({
                       <CloudUpload className="h-3.5 w-3.5 text-[#2563EB]" />
                       <span>Drive</span>
                     </a>
+                    {onDeleteArchivedVideo && (
+                      <button
+                        type="button"
+                        onClick={() => void onDeleteArchivedVideo(vid.id)}
+                        aria-label="Padam video ini"
+                        title="Padam video yang tak jadi"
+                        className="inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 text-xs font-bold text-red-700 hover:bg-red-100 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Padam</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

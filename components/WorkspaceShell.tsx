@@ -37,6 +37,7 @@ import { composeRealAppPromoPanel3 } from '@/lib/panel3Composite';
 import {
   clearActiveDraftVaultOnly,
   clearProjectVault,
+  deleteArchivedVideoFromVault,
   loadProjectVault,
   RestoredArchivedVideo,
   saveFinalVideoToVault,
@@ -141,6 +142,11 @@ export function WorkspaceShell() {
   const [vaultTtsBmUrl, setVaultTtsBmUrl] = useState<string | null>(null);
   const [finalVideoUrl, setFinalVideoUrl] = useState<string | null>(null);
   const [finalVideoResolution, setFinalVideoResolution] = useState<'720p' | '1080p'>('720p');
+  const [pendingFinalVideo, setPendingFinalVideo] = useState<{
+    blob: Blob;
+    resolution: '720p' | '1080p';
+    mimeType: string;
+  } | null>(null);
   const [videoArchive, setVideoArchive] = useState<RestoredArchivedVideo[]>([]);
   const [buildingSyncAll, setBuildingSyncAll] = useState(false);
 
@@ -1586,14 +1592,60 @@ export function WorkspaceShell() {
     const url = URL.createObjectURL(blob);
     setFinalVideoUrl(url);
     setFinalVideoResolution(resolution);
-    const savedList = await saveFinalVideoToVault(activeProject.id, {
-      blob,
-      mimeType,
-      resolution,
-      createdAt: Date.now(),
-    });
+    setPendingFinalVideo({ blob, resolution, mimeType });
+    // Simpan ke pratonton sahaja — hanya masuk ke arkib Tab 5 apabila pengguna tekan "Simpan ke Video Siap"!
+    await saveFinalVideoToVault(
+      activeProject.id,
+      {
+        blob,
+        mimeType,
+        resolution,
+        createdAt: Date.now(),
+      },
+      false
+    );
+    showToast(
+      lang === 'bm'
+        ? `🎬 Video siap (${resolution})! Semak dahulu — tekan Simpan ke Tab 5 atau Padam jika tak sesuai.`
+        : `🎬 Finished video (${resolution}) ready! Review and click Save to Tab 5 or Delete.`
+    );
+  }
+
+  async function handleSavePendingFinalToVault() {
+    if (!activeProject) return;
+    if (pendingFinalVideo) {
+      const savedList = await saveFinalVideoToVault(
+        activeProject.id,
+        {
+          blob: pendingFinalVideo.blob,
+          mimeType: pendingFinalVideo.mimeType,
+          resolution: pendingFinalVideo.resolution,
+          createdAt: Date.now(),
+        },
+        true
+      );
+      setVideoArchive(
+        savedList.map((v) => ({
+          id: v.id,
+          dateStr: v.dateStr,
+          label: v.label,
+          url: URL.createObjectURL(v.blob),
+          mimeType: v.mimeType,
+          resolution: v.resolution,
+          createdAt: v.createdAt,
+        }))
+      );
+      setPendingFinalVideo(null);
+      showToast('💾 Video cantik berjaya disimpan ke Simpanan Video (Tab 5)!');
+    }
+    setActiveTab('vault');
+  }
+
+  async function handleDeleteArchivedVideo(archiveId: string) {
+    if (!activeProject) return;
+    const nextList = await deleteArchivedVideoFromVault(activeProject.id, archiveId);
     setVideoArchive(
-      savedList.map((v) => ({
+      nextList.map((v) => ({
         id: v.id,
         dateStr: v.dateStr,
         label: v.label,
@@ -1603,11 +1655,7 @@ export function WorkspaceShell() {
         createdAt: v.createdAt,
       }))
     );
-    showToast(
-      lang === 'bm'
-        ? `🎬 Video Siap (${resolution}) dipindahkan ke Tab 5: Simpanan Video!`
-        : `🎬 Finished Video (${resolution}) archived to Tab 5: Video Vault!`
-    );
+    showToast('🗑️ Video telah dipadam daripada Simpanan Video.');
   }
 
   async function handleStartFreshVideoCampaign() {
@@ -1906,6 +1954,41 @@ export function WorkspaceShell() {
     for (const num of [1, 2, 3, 4] as const) {
       if (panelMedia[num]?.dataBase64 && (!anyMissing || !panelMedia[num]?.videoUrl)) {
         await handleRenderVideo(num);
+      }
+    }
+    // Jana juga 1 trek suara sekata yang padan dengan jantina/watak (Puck=Lelaki, Kore=Perempuan, Zephyr=Kucing)
+    if (activeProject) {
+      const combinedBmScript = storyPanels
+        .slice()
+        .sort((a, b) => a.panelNumber - b.panelNumber)
+        .map((p) => p.voiceoverBm || p.captionBm || '')
+        .filter(Boolean)
+        .join(' ... ');
+      if (combinedBmScript) {
+        const matchedVoice =
+          actorType === 'cat'
+            ? 'Zephyr'
+            : /female|woman|girl|wanita|perempuan|cik|puan/i.test(characterBible)
+              ? 'Kore'
+              : 'Puck';
+        try {
+          const ttsRes = await fetch('/api/media/tts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              text: combinedBmScript.slice(0, 1500),
+              voice: matchedVoice,
+              language: 'bm',
+            }),
+          });
+          if (ttsRes.ok) {
+            const blob = await ttsRes.blob();
+            setVaultTtsBmUrl(URL.createObjectURL(blob));
+            await saveProjectAudioToVault(activeProject.id, { ttsBmBlob: blob });
+          }
+        } catch {
+          // kekalkan audio klip asal
+        }
       }
     }
   }
@@ -2441,6 +2524,7 @@ export function WorkspaceShell() {
                         lang={lang}
                         onStartFreshVideo={handleStartFreshVideoCampaign}
                         onGoToVideoEditor={() => setActiveTab('video')}
+                        onDeleteArchivedVideo={handleDeleteArchivedVideo}
                       />
                     ) : (
                       <VideoStudioView
@@ -2468,9 +2552,10 @@ export function WorkspaceShell() {
                         onExportedFinalVideo={handleExportedFinalVideo}
                         onDeleteFinalVideo={() => {
                           setFinalVideoUrl(null);
+                          setPendingFinalVideo(null);
                           showToast(lang === 'bm' ? 'Video akhir dipadam daripada pratonton.' : 'Final video removed.');
                         }}
-                        onGoToVault={() => setActiveTab('vault')}
+                        onGoToVault={() => void handleSavePendingFinalToVault()}
                         onClearVault={handleClearActiveVault}
                       />
                     )}
