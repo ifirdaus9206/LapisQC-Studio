@@ -1289,8 +1289,8 @@ export function PlayStoreTrackerView({
               <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 {lang === 'bm'
-                  ? 'Ejen 6 · Ujian Pematuhan Google Play Store'
-                  : 'Agent 6 · Google Play Store Compliance Audit'}
+                  ? 'Ejen 8 (Terakhir) · Ujian Pematuhan Google Play Store'
+                  : 'Agent 8 (Final) · Google Play Store Compliance Audit'}
               </h3>
             </div>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -1309,11 +1309,11 @@ export function PlayStoreTrackerView({
               <RefreshCw className={`h-3.5 w-3.5 ${auditingPlayStore ? 'animate-spin' : ''}`} />
               {auditingPlayStore
                 ? lang === 'bm'
-                  ? 'Sedang Uji Ejen 6...'
-                  : 'Running Agent 6...'
+                  ? 'Sedang Uji Ejen 8...'
+                  : 'Running Agent 8...'
                 : lang === 'bm'
-                  ? 'Jalankan Ujian Ejen 6 (Google Play)'
-                  : 'Run Agent 6 (Google Play Audit)'}
+                  ? 'Jalankan Ujian Ejen 8 (Google Play)'
+                  : 'Run Agent 8 (Google Play Audit)'}
             </button>
           )}
         </div>
@@ -1326,8 +1326,8 @@ export function PlayStoreTrackerView({
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                 <span>
                   {lang === 'bm'
-                    ? '0 isu terbuka Ejen 6! Pematuhan Google Play anda bersih — teruskan pengumpulan 12 penguji × 14 hari di atas.'
-                    : '0 open Agent 6 issues! Google Play compliance is clean — continue your 12-tester × 14-day tracking above.'}
+                    ? '0 isu terbuka Ejen 8! Pematuhan Google Play anda bersih — teruskan pengumpulan 12 penguji × 14 hari di atas.'
+                    : '0 open Agent 8 issues! Google Play compliance is clean — continue your 12-tester × 14-day tracking above.'}
                 </span>
               </div>
             );

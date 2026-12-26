@@ -179,6 +179,8 @@ interface LiveProbeDiagnostics {
   mixedContentCount: number;
   contentEncoding: string;
   cacheControl: string;
+  permissionsPolicy: string;
+  buttonsCount: number;
   probeNote: string;
 }
 
@@ -217,6 +219,8 @@ async function probeTargetArchitecture(rawUrl: string): Promise<LiveProbeDiagnos
     mixedContentCount: 0,
     contentEncoding: 'none',
     cacheControl: 'none',
+    permissionsPolicy: 'none',
+    buttonsCount: 0,
     probeNote: 'Live probe skipped or unreachable',
   };
 
@@ -284,6 +288,7 @@ async function probeTargetArchitecture(rawUrl: string): Promise<LiveProbeDiagnos
 
     base.contentEncoding = res.headers.get('content-encoding') || 'none';
     base.cacheControl = res.headers.get('cache-control') || 'none';
+    base.permissionsPolicy = res.headers.get('permissions-policy') || 'none';
 
     const contentType = (res.headers.get('content-type') || '').toLowerCase();
     if (contentType.includes('text/html') || contentType.includes('application/xhtml')) {
@@ -328,6 +333,7 @@ async function probeTargetArchitecture(rawUrl: string): Promise<LiveProbeDiagnos
 
       base.formsCount = (html.match(/<form\b/gi) || []).length;
       base.linksCount = (html.match(/<a\b/gi) || []).length;
+      base.buttonsCount = (html.match(/<button\b/gi) || []).length;
       const imgTags = html.match(/<img\b[^>]*>/gi) || [];
       base.imagesWithoutAlt = imgTags.filter((tag) => !/\balt\s*=\s*["'][^"']+["']/i.test(tag)).length;
 
@@ -381,7 +387,7 @@ export async function POST(req: NextRequest) {
 
     const scopeLine =
       body.layerFilter === 'all'
-        ? 'Execute the 5 core app testing agent protocol stages (ux_beauty, functional, performance, security, content) — DO NOT audit or emit any "playstore" layer issues here (Agent 6 Google Play lives exclusively in the dedicated Google Play tab). Report ONLY genuine remaining defects (0 to 5 items max; return 0 items if the app passes cleanly).'
+        ? 'Execute the 7 core app testing agent protocol stages (1. ux_beauty, 2. functional, 3. performance, 4. security, 5. content, 6. Agent 6: Buttons/Voice/Audio/Maps, 7. Agent 7: Auth/In-App Billing/Offline PWA) — DO NOT audit or emit any "playstore" layer issues here (Agent 8 Google Play lives exclusively in Tab 2 Google Play Store). Report ONLY genuine remaining defects (0 to 6 items max; return 0 items if the app passes cleanly).'
         : body.layerFilter === 'perf_security'
           ? 'Execute a DEEP AUTOMATED PERFORMANCE & SECURITY AUDIT focusing exclusively on "performance" and "security" layers. Report ONLY genuine remaining defects grounded in real HTTP telemetry (0 to 4 items max if all 6 security headers, HTTPS, Brotli, and 0 render-blocking scripts already pass).'
           : `Execute a deep re-test on the "${body.layerFilter}" layer and report ONLY genuine remaining issues (0 to 3 items max; return 0 items if the layer passes cleanly) plus protocol stage status.`;
@@ -410,7 +416,8 @@ LIVE SERVER ARCHITECTURE PROBE TELEMETRY (use these real observed facts!):
 - OpenGraph Meta Tags: ${probe.hasOpenGraph ? 'Present' : 'Missing'}
 - Verified Play Store & Legal Links in HTML: Privacy Policy (/privacy)=${probe.hasPrivacyLink ? 'PRESENT' : 'MISSING'} | Delete Account (/delete-account)=${probe.hasDeleteAccountLink ? 'PRESENT' : 'MISSING'} | Terms (/terms)=${probe.hasTermsLink ? 'PRESENT' : 'MISSING'} | Offline Fallback (/offline)=${probe.hasOfflineLink ? 'PRESENT' : 'MISSING'}
 - Mobile 44px/48px Tap Target Classes in HTML: ${probe.hasTouchTarget48 ? 'PRESENT' : 'Not detected'}
-- Forms Detected: ${probe.formsCount} | Links Detected: ${probe.linksCount} | Images Missing Alt: ${probe.imagesWithoutAlt}
+- Forms Detected: ${probe.formsCount} | Links Detected: ${probe.linksCount} | Buttons Detected: ${probe.buttonsCount} | Images Missing Alt: ${probe.imagesWithoutAlt}
+- Permissions-Policy Header (Mic/Geo): ${probe.permissionsPolicy}
 - Security Headers Present: ${probe.securityHeadersPresent.join(', ') || 'None'}
 - Missing Key Security Headers: ${probe.missingSecurityHeaders.join(', ') || 'None'}
 - Probe Note: ${probe.probeNote}
@@ -419,13 +426,15 @@ STRICT ACCURACY RULE: Do NOT fabricate "critical" or "visual_issue" defects for 
 
 ${scopeLine}
 
-AUTOMATED 6-LAYER TESTING AGENT PROTOCOL:
-1. ux_beauty — Agent 1 (UX, UI & Kecantikan Visual): Audit visual hierarchy, mobile tap targets, contrast, layout spacing, awkward or dated UI elements, and appeal for ages 12–50. Mark visual defects as "visual_issue".
-2. functional — Agent 2 (Aliran Fungsi & Ralat): Deep functional test of navigation flows, forms, broken links/HTTP errors, state handling, edge cases, and error states. Mark exact bugs/blockers as "critical".
-3. performance — Agent 3 (Prestasi & Responsif): Analyze latency (${probe.responseTimeMs ?? 'unknown'}ms), HTML weight (${probe.htmlBytes} bytes), render-blocking scripts (${probe.renderBlockingScripts}), compression (${probe.contentEncoding}), cache headers (${probe.cacheControl}), viewport meta, and mobile rendering smoothness.
-4. security — Agent 4 (Keselamatan & Privasi): Verify HTTPS, missing HTTP security headers (${probe.missingSecurityHeaders.join(', ') || 'none'}), inline script XSS surface (${probe.inlineScriptCount}), mixed content (${probe.mixedContentCount}), form input validation, auth boundaries, and privacy policy visibility.
-5. content — Agent 5 (Kandungan & Kesesuaian Umur 12–50): Audit SEO/OG metadata, clarity of onboarding value proposition, bilingual readiness (BM/EN), and readability across ages 12–50.
-6. playstore — Agent 6 (Google Play Store & Ujian Tertutup): Verify Play Store compliance (Privacy Policy URL, in-app account/data deletion path, Data Safety declarations, crash-free core flows, and Google's official 12-tester × 14-consecutive-day closed testing readiness).
+AUTOMATED 8-AGENT SEQUENTIAL TESTING PROTOCOL:
+1. ux_beauty — Ejen 1 (UX, UI & Kecantikan Visual): Audit visual hierarchy, mobile tap targets, contrast, layout spacing, awkward or dated UI elements, and appeal for ages 12–50. Mark visual defects as "visual_issue".
+2. functional — Ejen 2 (Aliran Fungsi & Ralat): Deep functional test of navigation flows, forms, broken links/HTTP errors, state handling, edge cases, and error states. Mark exact bugs/blockers as "critical".
+3. performance — Ejen 3 (Prestasi & Responsif): Analyze latency (${probe.responseTimeMs ?? 'unknown'}ms), HTML weight (${probe.htmlBytes} bytes), render-blocking scripts (${probe.renderBlockingScripts}), compression (${probe.contentEncoding}), cache headers (${probe.cacheControl}), viewport meta, and mobile rendering smoothness.
+4. security — Ejen 4 (Keselamatan & Privasi): Verify HTTPS, missing HTTP security headers (${probe.missingSecurityHeaders.join(', ') || 'none'}), inline script XSS surface (${probe.inlineScriptCount}), mixed content (${probe.mixedContentCount}), form input validation, auth boundaries, and privacy policy visibility.
+5. content — Ejen 5 (Kandungan & Kesesuaian Umur 12–50): Audit SEO/OG metadata, clarity of onboarding value proposition, bilingual readiness (BM/EN), and readability across ages 12–50.
+6. functional (agentName: "Ejen 6 · Butang, Suara & Peta") — Ejen 6 (Butang, Suara/Audio & Peta/GPS): Audit interactive buttons (${probe.buttonsCount} detected), voice/audio/TTS & microphone permissions (${probe.permissionsPolicy}), and maps/geolocation readiness. Only flag REAL broken buttons, blocked microphone/geolocation headers, or audio failures.
+7. functional (agentName: "Ejen 7 · Log Masuk, Bayaran & Offline") — Ejen 7 (Log Masuk, Pembayaran Dalam App & Mod Luar Talian): Audit Firebase/Supabase Auth login/logout flow, in-app purchase/ad gates, and PWA offline fallback (/offline=${probe.hasOfflineLink ? 'PRESENT' : 'MISSING'}).
+8. playstore — Ejen 8 (Google Play Store & Ujian Tertutup — ONLY when layerFilter === "playstore"): Verify Play Store compliance (Privacy Policy URL, in-app account/data deletion path, Data Safety declarations, and 12-tester × 14-day closed testing readiness).
 
 STRICT ZERO-FALSE-POSITIVE RULE:
 - ONLY report REAL, verifiable defects directly observed in the live probe or screenshots.

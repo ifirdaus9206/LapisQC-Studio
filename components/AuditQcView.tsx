@@ -846,7 +846,9 @@ export function AuditQcView({
       <section className="bento-card p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-            {pick(UI_COPY.qc.layerBreakdownTitle, lang)}
+            {lang === 'bm'
+              ? 'Skor Kesihatan 7 Lapisan Ejen (Ejen 8 Google Play di Tab 2)'
+              : '7-Agent Health Matrix (Agent 8 Google Play in Tab 2)'}
           </h3>
           <span className="text-xs text-slate-500 dark:text-slate-400">
             {lang === 'bm'
@@ -911,6 +913,130 @@ export function AuditQcView({
               </motion.div>
             );
           })}
+
+          {/* Ejen 6 (Baharu): Butang, Suara/Audio & Peta/GPS */}
+          {(() => {
+            const e6Items = appQcItems.filter((i) =>
+              /ejen 6|suara|audio|mikrofon|peta|map|gps|butang|button/i.test(
+                `${i.agentName} ${i.titleBm} ${i.titleEn}`
+              )
+            );
+            const e6Open = e6Items.filter((i) => i.status !== 'fixed');
+            const e6Fixed = e6Items.length - e6Open.length;
+            const e6Score = e6Open.length === 0 ? 100 : Math.max(25, 100 - e6Open.length * 20);
+            return (
+              <motion.div
+                whileHover={{ y: -2, transition: { duration: 0.16, ease: [0.16, 1, 0.3, 1] } }}
+                className="rounded-xl border border-indigo-200/90 bg-indigo-50/30 p-3.5 transition-colors duration-150 dark:border-indigo-900/60 dark:bg-indigo-950/20"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setLayerFilter('functional')}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <p className="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
+                      {lang === 'bm'
+                        ? 'Ejen 6 · Butang, Suara & Peta'
+                        : 'Agent 6 · Buttons, Voice & Maps'}
+                    </p>
+                    <p className="mt-1 font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                      {e6Fixed}/{e6Items.length} {lang === 'bm' ? 'selesai' : 'fixed'} ·{' '}
+                      {e6Open.length === 0
+                        ? lang === 'bm'
+                          ? 'LULUS'
+                          : 'PASS'
+                        : `${e6Open.length} ${lang === 'bm' ? 'isu' : 'open'}`}
+                    </p>
+                  </button>
+                  <span className={`font-mono text-sm font-semibold tabular-nums ${healthColor(e6Score)}`}>
+                    {e6Score}%
+                  </span>
+                </div>
+                <div className="mt-2.5 flex items-center gap-3">
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                    <div
+                      className={`h-full transition-all duration-300 ${healthBarColor(e6Score)}`}
+                      style={{ width: `${e6Score}%` }}
+                    />
+                  </div>
+                  {String(project.targetUrl ?? '').trim() && (
+                    <button
+                      type="button"
+                      disabled={auditing}
+                      onClick={() => onRunAudit('functional')}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 hover:text-indigo-800 disabled:opacity-50 whitespace-nowrap dark:text-indigo-400"
+                    >
+                      <RefreshCw className={`h-3 w-3 ${auditing ? 'animate-spin' : ''}`} />
+                      {lang === 'bm' ? 'Uji' : 'Scan'}
+                    </button>
+                  )}
+                </div>
+              </motion.div>
+            );
+          })()}
+
+          {/* Ejen 7 (Baharu): Log Masuk, Pembayaran Dalam App & Mod Luar Talian */}
+          {(() => {
+            const e7Items = appQcItems.filter((i) =>
+              /ejen 7|log masuk|login|auth|bayar|billing|iklan|offline|pwa/i.test(
+                `${i.agentName} ${i.titleBm} ${i.titleEn}`
+              )
+            );
+            const e7Open = e7Items.filter((i) => i.status !== 'fixed');
+            const e7Fixed = e7Items.length - e7Open.length;
+            const e7Score = e7Open.length === 0 ? 100 : Math.max(25, 100 - e7Open.length * 20);
+            return (
+              <motion.div
+                whileHover={{ y: -2, transition: { duration: 0.16, ease: [0.16, 1, 0.3, 1] } }}
+                className="rounded-xl border border-indigo-200/90 bg-indigo-50/30 p-3.5 transition-colors duration-150 dark:border-indigo-900/60 dark:bg-indigo-950/20"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setLayerFilter('security')}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <p className="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
+                      {lang === 'bm'
+                        ? 'Ejen 7 · Log Masuk, Bayaran & Offline'
+                        : 'Agent 7 · Auth, Billing & Offline'}
+                    </p>
+                    <p className="mt-1 font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                      {e7Fixed}/{e7Items.length} {lang === 'bm' ? 'selesai' : 'fixed'} ·{' '}
+                      {e7Open.length === 0
+                        ? lang === 'bm'
+                          ? 'LULUS'
+                          : 'PASS'
+                        : `${e7Open.length} ${lang === 'bm' ? 'isu' : 'open'}`}
+                    </p>
+                  </button>
+                  <span className={`font-mono text-sm font-semibold tabular-nums ${healthColor(e7Score)}`}>
+                    {e7Score}%
+                  </span>
+                </div>
+                <div className="mt-2.5 flex items-center gap-3">
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                    <div
+                      className={`h-full transition-all duration-300 ${healthBarColor(e7Score)}`}
+                      style={{ width: `${e7Score}%` }}
+                    />
+                  </div>
+                  {String(project.targetUrl ?? '').trim() && (
+                    <button
+                      type="button"
+                      disabled={auditing}
+                      onClick={() => onRunAudit('security')}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 hover:text-indigo-800 disabled:opacity-50 whitespace-nowrap dark:text-indigo-400"
+                    >
+                      <RefreshCw className={`h-3 w-3 ${auditing ? 'animate-spin' : ''}`} />
+                      {lang === 'bm' ? 'Uji' : 'Scan'}
+                    </button>
+                  )}
+                </div>
+              </motion.div>
+            );
+          })()}
         </div>
       </section>
 
