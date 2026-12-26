@@ -34,7 +34,6 @@ import { db, logOut, signInWithGoogle } from '@/lib/firebase';
 import { handleFirestoreError, OperationType } from '@/lib/firestoreErrors';
 import { pick, UI_COPY } from '@/lib/i18n';
 import { composeRealAppPromoPanel3 } from '@/lib/panel3Composite';
-import { renderRealScreenshotPromoVideo } from '@/lib/panel3VideoMaker';
 import {
   clearActiveDraftVaultOnly,
   clearProjectVault,
@@ -1672,86 +1671,29 @@ export function WorkspaceShell() {
     setRenderingPanels((prev) => ({ ...prev, [panelNumber]: true }));
     setVideoError(null);
     try {
-      let blob: Blob;
-
-      // Babak 3 (App Promo & Trust Proof): Render PIXEL-EXACT video directly from REAL app screenshots
-      // so AI video generation NEVER distorts/hallucinates the app UI (and costs RM0 API credit!).
-      if (panelNumber === 3) {
-        const realShots = screenshots
-          .map((s) => s.previewUrl || (s.dataBase64 ? `data:${s.mimeType || 'image/png'};base64,${s.dataBase64}` : ''))
-          .filter(Boolean);
-        const fallbackShot = media?.dataUrl ? [media.dataUrl] : [];
-        const shotList = realShots.length > 0 ? realShots : fallbackShot;
-        if (shotList.length > 0) {
-          // Jana suara pembaca BM (TTS) khas untuk Video 3 supaya Video 3 100% ada SUARA + MUZIK!
-          let panel3TtsUrl: string | null = null;
-          const panel3Script = (
-            panel.voiceoverBm ||
-            panel.captionBm ||
-            `Cuba ${activeProject.appName || 'aplikasi kami'} sekarang secara percuma di ${activeProject.targetDomain || 'fzhab.online'}.`
-          ).trim();
-          try {
-            const ttsRes = await fetch('/api/media/tts', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                text: panel3Script,
-                voiceName: 'Kore',
-                langLabel: 'Bahasa Malaysia',
-              }),
-            });
-            if (ttsRes.ok) {
-              const ttsBlob = await ttsRes.blob();
-              panel3TtsUrl = URL.createObjectURL(ttsBlob);
-            }
-          } catch {
-            panel3TtsUrl = null;
-          }
-
-          blob = await renderRealScreenshotPromoVideo({
-            screenshotDataUrls: shotList,
-            logoDataUrl:
-              logo?.previewUrl ||
-              (logo?.dataBase64 ? `data:${logo.mimeType || 'image/png'};base64,${logo.dataBase64}` : null),
-            appName: activeProject.appName || 'Bersama FZ App',
-            targetDomain: 'fzhab.online',
-            aspectRatio: activeProject.aspectRatio,
-            durationSeconds: Math.max(4, Math.min(20, Math.round(panel.durationSeconds || 9))),
-            steps: panel.howToSteps,
-            fallbackCaption: panel.onScreenTextBm || panel.captionBm || '',
-            ttsAudioUrl: panel3TtsUrl,
-            bgmAudioUrl: vaultBgmUrl,
-          });
-        } else {
-          throw new Error(
-            lang === 'bm'
-              ? 'Sila pastikan sekurang-kurangnya 1 tangkapan skrin app sebenar ada di Tab 1 untuk Video 3.'
-              : 'Please upload or auto-capture at least 1 real app screenshot in Tab 1 for Video 3.'
-          );
-        }
-      } else {
-        const res = await fetch('/api/media/video', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            imageBase64: media.dataBase64,
-            imageMimeType: media.mimeType || 'image/png',
-            motionPrompt: panel.videoMotionPrompt,
-            spokenDialogueBm: panel.voiceoverBm || panel.captionBm || '',
-            actorType,
-            panelNumber,
-            aspectRatio: activeProject.aspectRatio,
-            resolution: activeProject.videoQuality,
-            durationSeconds: Math.max(2, Math.min(120, Math.round(panel.durationSeconds || 9))),
-            platformLabel: getSocialPlatformLabel(activeProject.socialPlatform, 'en'),
-          }),
-        });
-        if (!res.ok) {
-          const errData = await res.json().catch(() => ({ error: 'Video generation failed.' }));
-          throw new Error(errData.error || 'Video generation failed.');
-        }
-        blob = await res.blob();
+      // Semua 4 babak (termasuk Babak 3 yang sudah membawa tangkapan skrin app sebenar + logo)
+      // dijana menjadi video AI sebenar dengan suara & pergerakan mengikut prompt!
+      const res = await fetch('/api/media/video', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          imageBase64: media.dataBase64,
+          imageMimeType: media.mimeType || 'image/png',
+          motionPrompt: panel.videoMotionPrompt,
+          spokenDialogueBm: panel.voiceoverBm || panel.captionBm || '',
+          actorType,
+          panelNumber,
+          aspectRatio: activeProject.aspectRatio,
+          resolution: activeProject.videoQuality,
+          durationSeconds: Math.max(2, Math.min(120, Math.round(panel.durationSeconds || 9))),
+          platformLabel: getSocialPlatformLabel(activeProject.socialPlatform, 'en'),
+        }),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({ error: 'Video generation failed.' }));
+        throw new Error(errData.error || 'Video generation failed.');
       }
+      const blob = await res.blob();
       const videoUrl = URL.createObjectURL(blob);
       setPanelMedia((prev) => ({
         ...prev,

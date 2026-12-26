@@ -460,7 +460,7 @@ export function VideoStudioView({
         </div>
 
         {/* CENTER MONITOR (1 SKRIN PRATONTON TUNGGAL DENGAN 1 SUARA BERSIH — TENGAH KEMAS DI TELEFON) */}
-        <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-center">
+        <div className="p-4 flex flex-col items-center">
           <div className="min-w-0 w-full flex flex-col items-center">
             <div
               className={`w-full overflow-hidden rounded-xl border border-slate-700/80 bg-black shadow-lg ${
@@ -586,53 +586,6 @@ export function VideoStudioView({
                 style={{ width: `${playingSeq ? playbackPct : Math.round(((seqIndex + 1) / 4) * 100)}%` }}
               />
             </div>
-          </div>
-
-          {/* RIGHT INSPECTOR: 4 Klip Pantas (Klik untuk pratonton) */}
-          <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-900/60 p-3">
-            <div className="flex items-center justify-between">
-              <p className="font-mono text-[11px] font-bold text-slate-300">
-                TURUTAN 4 BABAK ({liveTotalSeconds}s)
-              </p>
-              <span className="text-[10px] text-emerald-400">
-                {ttsBmUrl ? '🎙️ Suara BM ✓' : '🎙️ Belum Jana'} · {bgmUrl ? '🎵 Muzik ✓' : '🎵 —'}
-              </span>
-            </div>
-            {panels.map((p, idx) => {
-              const slot = liveSchedule[idx];
-              const isActive = seqIndex === idx;
-              const hasVid = Boolean(panelMedia[p.panelNumber]?.videoUrl);
-              return (
-                <button
-                  key={p.panelNumber}
-                  type="button"
-                  onClick={() => {
-                    setPlayingSeq(false);
-                    setElapsedInClip(0);
-                    setSeqIndex(idx);
-                  }}
-                  className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
-                    isActive
-                      ? 'border-cyan-500 bg-cyan-500/15 text-white'
-                      : 'border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-700'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <p className="font-semibold">
-                      Babak {p.panelNumber} ({slot?.durationSeconds ?? p.durationSeconds}s)
-                      {p.panelNumber === 3 ? ' · Skrin App' : ''}
-                    </p>
-                    <p className="truncate text-[11px] text-slate-400">
-                      {lang === 'bm' ? p.voiceoverBm || p.captionBm : p.voiceoverEn || p.captionEn}
-                    </p>
-                  </div>
-                  <span className={`font-mono text-[10px] font-bold ${hasVid ? 'text-emerald-400' : 'text-slate-500'}`}>
-                    {hasVid ? 'MP4 ✓' : 'PNG'}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
         </div>
 
         {/* Hidden synced audio players */}

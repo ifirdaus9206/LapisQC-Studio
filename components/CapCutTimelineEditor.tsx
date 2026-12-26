@@ -800,29 +800,27 @@ export function CapCutTimelineEditor({
         </div>
       </div>
 
-      {/* GARIS MASA MELINTANG GAYA CAPCUT (----) — LERET KIRI ↔ KANAN */}
-      <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950 p-3.5 text-xs text-slate-200">
+      {/* BAR GARIS MASA KOMPAK (SUSUNAN & TEMPOH SAHAJA — TIADA KAD VIDEO BERULANG) */}
+      <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs text-slate-200">
         <div className="mb-2 flex items-center justify-between text-[11px] text-slate-400">
-          <span className="font-mono font-semibold text-sky-400">🎬 TREK VIDEO (Leret ← ---- →)</span>
+          <span className="font-mono font-semibold text-sky-400">🎬 SUSUNAN &amp; TEMPOH TREK</span>
           <span className="font-mono">00:00 ──── 00:{String(totalTimelineSec).padStart(2, '0')}</span>
         </div>
 
-        {/* Horizontal Scrollable Filmstrip (NEVER vertical stack!) */}
-        <div className="flex flex-nowrap gap-2.5 overflow-x-auto pb-2 snap-x">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {clipOrder.map((panelNum, idx) => {
             const asset = panelMedia[panelNum];
-            const thumb = panelNum === 3 && customPanel3ImageUrl ? customPanel3ImageUrl : asset?.dataUrl;
             const hasVid = Boolean(asset?.videoUrl);
             const isAppPromo = panelNum === 3;
 
             return (
               <div
                 key={panelNum}
-                className={`w-[185px] shrink-0 snap-start rounded-xl border p-2.5 ${
+                className={`rounded-xl border p-2 ${
                   isAppPromo
-                    ? 'border-amber-400/70 bg-amber-950/30'
+                    ? 'border-amber-400/60 bg-amber-950/25'
                     : hasVid
-                      ? 'border-sky-500/60 bg-sky-950/40'
+                      ? 'border-sky-500/50 bg-sky-950/30'
                       : 'border-slate-800 bg-slate-900/70'
                 }`}
               >
@@ -838,7 +836,7 @@ export function CapCutTimelineEditor({
                       aria-label="Alih ke kiri"
                       className="rounded bg-slate-800 p-1 text-slate-300 hover:bg-slate-700 disabled:opacity-30"
                     >
-                      <ArrowLeft className="h-3.5 w-3.5" />
+                      <ArrowLeft className="h-3 w-3" />
                     </button>
                     <button
                       type="button"
@@ -847,26 +845,14 @@ export function CapCutTimelineEditor({
                       aria-label="Alih ke kanan"
                       className="rounded bg-slate-800 p-1 text-slate-300 hover:bg-slate-700 disabled:opacity-30"
                     >
-                      <ArrowRight className="h-3.5 w-3.5" />
+                      <ArrowRight className="h-3 w-3" />
                     </button>
                   </div>
                 </div>
 
-                {/* Thumbnail Preview */}
-                <div className="mt-2 h-24 w-full overflow-hidden rounded-lg bg-slate-900">
-                  {thumb ? (
-                    <img src={thumb} alt={`Babak ${panelNum}`} className="h-full w-full object-cover" />
-                  ) : (
-                    <div className="flex h-full items-center justify-center text-[10px] text-slate-500">
-                      Tiada imej lagi
-                    </div>
-                  )}
-                </div>
-
-                {/* Tempoh & Butang Edit Video 3 */}
-                <div className="mt-2 flex items-center justify-between gap-1">
+                <div className="mt-1.5 flex items-center justify-between gap-1">
                   <span className="text-[10px] text-slate-400">
-                    {hasVid ? 'MP4 ✓' : thumb ? 'Imej ✓' : 'Kosong'}
+                    {hasVid ? 'MP4 ✓' : asset?.dataUrl ? 'Imej ✓' : 'Kosong'}
                   </span>
                   <label className="inline-flex items-center gap-1 font-mono text-[11px] text-sky-300">
                     <input
@@ -880,7 +866,7 @@ export function CapCutTimelineEditor({
                           [panelNum]: Math.max(3, Math.min(15, Number(e.target.value) || 8)),
                         }))
                       }
-                      className="w-11 rounded bg-slate-900 px-1 py-0.5 text-center text-white outline-none"
+                      className="w-10 rounded bg-slate-900 px-1 py-0.5 text-center text-white outline-none"
                     />
                     s
                   </label>
@@ -890,10 +876,10 @@ export function CapCutTimelineEditor({
                   <button
                     type="button"
                     onClick={() => setEditingPanel3((v) => !v)}
-                    className="mt-2 inline-flex min-h-[34px] w-full items-center justify-center gap-1 rounded-lg bg-amber-500 px-2 text-[11px] font-bold text-slate-950 hover:bg-amber-400"
+                    className="mt-1.5 inline-flex min-h-[30px] w-full items-center justify-center gap-1 rounded-lg bg-amber-500 px-2 text-[10px] font-bold text-slate-950 hover:bg-amber-400"
                   >
-                    <Edit3 className="h-3.5 w-3.5" />
-                    <span>{editingPanel3 ? 'Tutup Edit' : 'Tambah / Edit Video 3'}</span>
+                    <Edit3 className="h-3 w-3" />
+                    <span>{editingPanel3 ? 'Tutup Edit' : 'Tukar Skrin App'}</span>
                   </button>
                 )}
               </div>

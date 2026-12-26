@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
     const talkingDirective =
       body.panelNumber === 3
         ? dialogue
-          ? `Smooth commercial smartphone showcase with subtle zoom highlighting the real app screen while a friendly energetic Malaysian speaker explains clearly in Bahasa Malaysia: "${dialogue}". Keep the smartphone screen crisp and readable.`
+          ? `CRITICAL APP PROMO VIDEO WITH VOICE: Smoothly animate and zoom into the real app promo frame shown in the reference image while a clear, friendly, energetic Malaysian voice speaks this exact Bahasa Malaysia promo line aloud: "${dialogue}". Keep the app screen, logo, and fzhab.online crisp, sharp, and readable.`
           : `Smooth commercial smartphone showcase with gentle cinematic zoom highlighting the real app interface cleanly.`
         : actorVoiceRule;
 
