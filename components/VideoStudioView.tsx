@@ -586,6 +586,7 @@ export function VideoStudioView({
                 style={{ width: `${playingSeq ? playbackPct : Math.round(((seqIndex + 1) / 4) * 100)}%` }}
               />
             </div>
+          </div>
         </div>
 
         {/* Hidden synced audio players */}
