@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Check, Copy, Download, Film, FolderArchive, ImageIcon, Mic, Music, Trash2 } from 'lucide-react';
 import { ProjectRecord, UiLang } from '@/lib/types';
 import { triggerDownload } from '@/lib/mediaClient';
+import { RestoredArchivedVideo } from '@/lib/mediaVault';
 import { PanelMediaAsset } from './ImageStudioView';
 
 interface AssetVaultRackProps {
@@ -13,6 +14,7 @@ interface AssetVaultRackProps {
   ttsBmUrl?: string | null;
   finalVideoUrl?: string | null;
   finalVideoResolution?: '720p' | '1080p';
+  videoArchive?: RestoredArchivedVideo[];
   lang: UiLang;
   onClearVault: () => Promise<void>;
 }
@@ -24,6 +26,7 @@ export function AssetVaultRack({
   ttsBmUrl,
   finalVideoUrl,
   finalVideoResolution,
+  videoArchive = [],
   lang,
   onClearVault,
 }: AssetVaultRackProps) {
@@ -74,6 +77,57 @@ export function AssetVaultRack({
           <span>{lang === 'bm' ? 'Kosongkan Cache Projek' : 'Clear Project Cache'}</span>
         </button>
       </div>
+
+      {/* Sejarah Arkib Video Siap Mengikut Tarikh (Video #1, #2, #3 — tidak menimpa video lama) */}
+      {videoArchive.length > 0 && (
+        <div className="mt-4 rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-4 dark:border-emerald-900/50 dark:bg-emerald-950/20">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-bold text-emerald-800 dark:text-emerald-300">
+              📅 {lang === 'bm' ? `Arkib Video Tersimpan (${videoArchive.length} fail — ikut tarikh)` : `Saved Video Archive (${videoArchive.length} files — by date)`}
+            </p>
+            <span className="text-[11px] text-emerald-700/90 dark:text-emerald-400">
+              {lang === 'bm' ? 'Auto-simpan setiap eksport · Sedia pindah ke Google Drive selepas 24 jam' : 'Auto-saved per export · Ready for Google Drive after 24h'}
+            </span>
+          </div>
+          <div className="mt-3 flex flex-nowrap gap-3 overflow-x-auto pb-1">
+            {videoArchive.map((vid) => (
+              <div
+                key={vid.id}
+                className="w-[220px] shrink-0 rounded-lg border border-emerald-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900"
+              >
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-mono font-bold text-slate-800 dark:text-slate-100">{vid.dateStr}</span>
+                  <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                    {vid.resolution}
+                  </span>
+                </div>
+                <p className="mt-0.5 truncate text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                  {vid.label}
+                </p>
+                <video
+                  src={vid.url}
+                  controls
+                  playsInline
+                  className="mt-2 aspect-video w-full rounded bg-black object-contain"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    triggerDownload(
+                      vid.url,
+                      `${slug}-${vid.dateStr}-${vid.label.replace(/[^a-zA-Z0-9]+/g, '_')}-${vid.resolution}.mp4`
+                    )
+                  }
+                  className="mt-2 inline-flex h-7 w-full items-center justify-center gap-1 rounded bg-emerald-600 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                >
+                  <Download className="h-3 w-3" />
+                  <span>{lang === 'bm' ? 'Muat Turun' : 'Download'}</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {/* Video Akhir */}

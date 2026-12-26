@@ -80,47 +80,129 @@ function drawCover(
   ctx.drawImage(source, ox, oy, drawW, drawH);
 }
 
+function playSynthesizedSfx(
+  audioCtx: AudioContext,
+  dest: MediaStreamAudioDestinationNode,
+  kind: 'whoosh' | 'pop'
+) {
+  try {
+    const now = audioCtx.currentTime;
+    if (kind === 'pop') {
+      // Crisp bright UI pop chime for Scene 3 App Promo reveal
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(980, now + 0.14);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.18, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.connect(gain).connect(dest);
+      osc.start(now);
+      osc.stop(now + 0.24);
+    } else {
+      // Soft filtered whoosh sweep for scene transitions
+      const bufferSize = Math.floor(audioCtx.sampleRate * 0.25);
+      const noiseBuf = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = noiseBuf;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(420, now);
+      filter.frequency.exponentialRampToValueAtTime(1600, now + 0.12);
+      filter.frequency.exponentialRampToValueAtTime(360, now + 0.24);
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.12, now + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      noise.connect(filter).connect(gain).connect(dest);
+      noise.start(now);
+      noise.stop(now + 0.25);
+    }
+  } catch {
+    // ignore WebAudio SFX errors
+  }
+}
+
 function drawCaptionOverlay(
   ctx: CanvasRenderingContext2D,
   text: string,
   width: number,
-  height: number
+  height: number,
+  clipProgress = 0,
+  viralWordHighlight = true
 ) {
   const clean = text.trim();
   if (!clean) return;
-  const fontSize = Math.round(width * 0.044);
+  const fontSize = Math.round(width * 0.046);
   ctx.save();
   ctx.font = `800 ${fontSize}px system-ui, -apple-system, sans-serif`;
-  ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
   const maxW = width * 0.84;
-  const words = clean.split(/\s+/);
-  const lines: string[] = [];
-  let line = '';
-  for (const w of words) {
-    const test = line ? `${line} ${w}` : w;
-    if (ctx.measureText(test).width > maxW && line) {
-      lines.push(line);
-      line = w;
+  const allWords = clean.split(/\s+/).filter(Boolean);
+  const activeWordGlobalIdx = Math.min(
+    allWords.length - 1,
+    Math.floor(clipProgress * allWords.length)
+  );
+
+  // Group words into lines with their global word indices
+  const lines: Array<Array<{ word: string; idx: number }>> = [];
+  let currentLine: Array<{ word: string; idx: number }> = [];
+  let currentLineText = '';
+  allWords.forEach((w, idx) => {
+    const test = currentLineText ? `${currentLineText} ${w}` : w;
+    if (ctx.measureText(test).width > maxW && currentLine.length > 0) {
+      lines.push(currentLine);
+      currentLine = [{ word: w, idx }];
+      currentLineText = w;
     } else {
-      line = test;
+      currentLine.push({ word: w, idx });
+      currentLineText = test;
     }
-  }
-  if (line) lines.push(line);
+  });
+  if (currentLine.length > 0) lines.push(currentLine);
 
   const visible = lines.slice(0, 3);
-  const lineH = Math.round(fontSize * 1.28);
+  const lineH = Math.round(fontSize * 1.32);
   const baseY = height - Math.round(height * 0.17) - ((visible.length - 1) * lineH) / 2;
 
-  visible.forEach((ln, idx) => {
-    const y = baseY + idx * lineH;
-    ctx.lineWidth = Math.max(6, Math.round(fontSize * 0.22));
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.92)';
-    ctx.lineJoin = 'round';
-    ctx.strokeText(ln, width / 2, y);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillText(ln, width / 2, y);
+  visible.forEach((lnWords, lineIdx) => {
+    const y = baseY + lineIdx * lineH;
+    const fullLineStr = lnWords.map((w) => w.word).join(' ');
+    const fullLineW = ctx.measureText(fullLineStr).width;
+
+    // Subtle CapCut dark pill backdrop behind caption line
+    const padX = 16;
+    const padY = 6;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
+    ctx.beginPath();
+    ctx.roundRect(
+      width / 2 - fullLineW / 2 - padX,
+      y - fontSize * 0.62 - padY / 2,
+      fullLineW + padX * 2,
+      fontSize * 1.24 + padY,
+      14
+    );
+    ctx.fill();
+
+    let cursorX = width / 2 - fullLineW / 2;
+    ctx.textAlign = 'left';
+    const spaceW = ctx.measureText(' ').width;
+
+    lnWords.forEach((item, wIdx) => {
+      const wWidth = ctx.measureText(item.word).width;
+      const isHighlighted = viralWordHighlight && item.idx === activeWordGlobalIdx;
+      ctx.lineWidth = Math.max(6, Math.round(fontSize * 0.22));
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.95)';
+      ctx.lineJoin = 'round';
+      ctx.strokeText(item.word, cursorX, y);
+      ctx.fillStyle = isHighlighted ? '#FACC15' : '#FFFFFF';
+      ctx.fillText(item.word, cursorX, y);
+      cursorX += wWidth + (wIdx < lnWords.length - 1 ? spaceW : 0);
+    });
   });
   ctx.restore();
 }
@@ -151,6 +233,8 @@ export function CapCutTimelineEditor({
   const [voiceMode, setVoiceMode] = useState<VoiceMode>('character_only');
   const [voiceSpeed, setVoiceSpeed] = useState<number>(1.0);
   const [showCaptions, setShowCaptions] = useState(true);
+  const [viralWordHighlight, setViralWordHighlight] = useState(true);
+  const [enableSfx, setEnableSfx] = useState(true);
   const [showLogoCta, setShowLogoCta] = useState(true);
   const [includeBgm, setIncludeBgm] = useState(true);
   const [bgmVolume, setBgmVolume] = useState(0.2);
@@ -403,6 +487,9 @@ export function CapCutTimelineEditor({
 
         const clipStart = performance.now();
         const durationMs = clipSec * 1000;
+        if (enableSfx && audioCtx && dest) {
+          playSynthesizedSfx(audioCtx, dest, panelNum === 3 ? 'pop' : 'whoosh');
+        }
         const captionText =
           panelNum === 3 && customPanel3Caption.trim()
             ? customPanel3Caption.trim()
@@ -437,7 +524,7 @@ export function CapCutTimelineEditor({
             ctx!.restore();
 
             if (showCaptions && captionText) {
-              drawCaptionOverlay(ctx!, captionText, width, height);
+              drawCaptionOverlay(ctx!, captionText, width, height, t, viralWordHighlight);
             }
 
             if (showLogoCta && (panelNum === 3 || panelNum === 4)) {
@@ -530,8 +617,32 @@ export function CapCutTimelineEditor({
           </p>
         </div>
 
-        {/* Pilihan Kelajuan Suara + Kualiti 720p / 1080p + Butang Eksport */}
+        {/* Pilihan CapCut Viral: Sorotan Perkataan + SFX Transisi + Kelajuan + Kualiti 720p/1080p */}
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setViralWordHighlight((v) => !v)}
+            className={`min-h-[36px] rounded-lg border px-2.5 text-[11px] font-semibold transition-colors whitespace-nowrap ${
+              viralWordHighlight
+                ? 'border-amber-400/60 bg-amber-400/15 text-amber-300'
+                : 'border-slate-700 bg-slate-900 text-slate-400'
+            }`}
+          >
+            {viralWordHighlight ? '⚡ Kapsyen Viral ON' : 'Kapsyen Biasa'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setEnableSfx((v) => !v)}
+            className={`min-h-[36px] rounded-lg border px-2.5 text-[11px] font-semibold transition-colors whitespace-nowrap ${
+              enableSfx
+                ? 'border-emerald-400/60 bg-emerald-400/15 text-emerald-300'
+                : 'border-slate-700 bg-slate-900 text-slate-400'
+            }`}
+          >
+            {enableSfx ? '🔔 SFX Transisi ON' : '🔕 SFX OFF'}
+          </button>
+
           <div className="flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-900/90 p-1">
             <span className="px-1.5 font-mono text-[10px] text-slate-400">
               {lang === 'bm' ? 'Laju:' : 'Speed:'}

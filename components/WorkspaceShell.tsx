@@ -38,6 +38,7 @@ import { renderRealScreenshotPromoVideo } from '@/lib/panel3VideoMaker';
 import {
   clearProjectVault,
   loadProjectVault,
+  RestoredArchivedVideo,
   saveFinalVideoToVault,
   savePanelImageToVault,
   savePanelVideoToVault,
@@ -139,6 +140,7 @@ export function WorkspaceShell() {
   const [vaultTtsBmUrl, setVaultTtsBmUrl] = useState<string | null>(null);
   const [finalVideoUrl, setFinalVideoUrl] = useState<string | null>(null);
   const [finalVideoResolution, setFinalVideoResolution] = useState<'720p' | '1080p'>('720p');
+  const [videoArchive, setVideoArchive] = useState<RestoredArchivedVideo[]>([]);
   const [buildingSyncAll, setBuildingSyncAll] = useState(false);
 
   // Fasa 1: Muat semula semua imej, video, suara, muzik & video akhir dari IndexedDB bila buka/refresh projek
@@ -153,6 +155,7 @@ export function WorkspaceShell() {
       setVaultBgmUrl(restored.bgmUrl ?? null);
       setVaultTtsBmUrl(restored.ttsBmUrl ?? null);
       setFinalVideoUrl(restored.finalVideoUrl ?? null);
+      setVideoArchive(restored.videoArchive ?? []);
       if (restored.finalVideoResolution) {
         setFinalVideoResolution(restored.finalVideoResolution);
       }
@@ -1480,12 +1483,23 @@ export function WorkspaceShell() {
     const url = URL.createObjectURL(blob);
     setFinalVideoUrl(url);
     setFinalVideoResolution(resolution);
-    await saveFinalVideoToVault(activeProject.id, {
+    const savedList = await saveFinalVideoToVault(activeProject.id, {
       blob,
       mimeType,
       resolution,
       createdAt: Date.now(),
     });
+    setVideoArchive(
+      savedList.map((v) => ({
+        id: v.id,
+        dateStr: v.dateStr,
+        label: v.label,
+        url: URL.createObjectURL(v.blob),
+        mimeType: v.mimeType,
+        resolution: v.resolution,
+        createdAt: v.createdAt,
+      }))
+    );
     showToast(
       lang === 'bm'
         ? `🎬 Video Akhir (${resolution}) berjaya disimpan ke Peti Hasil!`
@@ -1500,6 +1514,7 @@ export function WorkspaceShell() {
     setVaultBgmUrl(null);
     setVaultTtsBmUrl(null);
     setFinalVideoUrl(null);
+    setVideoArchive([]);
     showToast(lang === 'bm' ? 'Cache media projek dikosongkan.' : 'Project media cache cleared.');
   }
 
@@ -2332,6 +2347,7 @@ export function WorkspaceShell() {
                         ttsBmUrl={vaultTtsBmUrl}
                         finalVideoUrl={finalVideoUrl}
                         finalVideoResolution={finalVideoResolution}
+                        videoArchive={videoArchive}
                         buildingSyncAll={buildingSyncAll}
                         onBuildAllSyncMedia={handleBuildAllSyncMedia}
                         onExportedFinalVideo={handleExportedFinalVideo}

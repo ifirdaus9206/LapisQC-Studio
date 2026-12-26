@@ -31,6 +31,26 @@ export interface StoredFinalVideo {
   createdAt: number;
 }
 
+export interface StoredArchivedVideo {
+  id: string;
+  dateStr: string;
+  label: string;
+  blob: Blob;
+  mimeType: string;
+  resolution: '720p' | '1080p';
+  createdAt: number;
+}
+
+export interface RestoredArchivedVideo {
+  id: string;
+  dateStr: string;
+  label: string;
+  url: string;
+  mimeType: string;
+  resolution: '720p' | '1080p';
+  createdAt: number;
+}
+
 function openVaultDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
@@ -103,6 +123,10 @@ function finalVideoKey(projectId: string) {
   return `proj:${projectId}:final_video`;
 }
 
+function videoArchiveKey(projectId: string) {
+  return `proj:${projectId}:video_archive`;
+}
+
 export async function savePanelImageToVault(
   projectId: string,
   panelNumber: 1 | 2 | 3 | 4,
@@ -145,8 +169,25 @@ export async function saveProjectAudioToVault(
 export async function saveFinalVideoToVault(
   projectId: string,
   video: StoredFinalVideo
-): Promise<void> {
+): Promise<StoredArchivedVideo[]> {
   await idbSet<StoredFinalVideo>(finalVideoKey(projectId), video);
+  const existing = (await idbGet<StoredArchivedVideo[]>(videoArchiveKey(projectId))) ?? [];
+  const d = new Date(video.createdAt);
+  const dateStr = d.toISOString().slice(0, 10);
+  const sameDayCount = existing.filter((v) => v.dateStr === dateStr).length + 1;
+  const timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const entry: StoredArchivedVideo = {
+    id: `vid_${video.createdAt}`,
+    dateStr,
+    label: `Video #${sameDayCount} · ${timeStr}`,
+    blob: video.blob,
+    mimeType: video.mimeType,
+    resolution: video.resolution,
+    createdAt: video.createdAt,
+  };
+  const next = [entry, ...existing].slice(0, 10);
+  await idbSet<StoredArchivedVideo[]>(videoArchiveKey(projectId), next);
+  return next;
 }
 
 export interface RestoredProjectVault {
@@ -165,6 +206,7 @@ export interface RestoredProjectVault {
   finalVideoBlob?: Blob;
   finalVideoResolution?: '720p' | '1080p';
   finalVideoMimeType?: string;
+  videoArchive: RestoredArchivedVideo[];
 }
 
 export async function loadProjectVault(projectId: string): Promise<RestoredProjectVault> {
@@ -185,9 +227,22 @@ export async function loadProjectVault(projectId: string): Promise<RestoredProje
 
   const audio = await idbGet<StoredProjectAudio>(audioKey(projectId));
   const finalVid = await idbGet<StoredFinalVideo>(finalVideoKey(projectId));
+  const rawArchive = (await idbGet<StoredArchivedVideo[]>(videoArchiveKey(projectId))) ?? [];
+  const videoArchive: RestoredArchivedVideo[] = rawArchive
+    .filter((v) => Boolean(v?.blob))
+    .map((v) => ({
+      id: v.id,
+      dateStr: v.dateStr,
+      label: v.label,
+      url: URL.createObjectURL(v.blob),
+      mimeType: v.mimeType,
+      resolution: v.resolution,
+      createdAt: v.createdAt,
+    }));
 
   return {
     panels,
+    videoArchive,
     ...(audio?.bgmBlob
       ? { bgmBlob: audio.bgmBlob, bgmUrl: URL.createObjectURL(audio.bgmBlob) }
       : {}),
@@ -217,5 +272,6 @@ export async function clearProjectVault(projectId: string): Promise<void> {
     idbDelete(panelKey(projectId, 4)),
     idbDelete(audioKey(projectId)),
     idbDelete(finalVideoKey(projectId)),
+    idbDelete(videoArchiveKey(projectId)),
   ]);
 }

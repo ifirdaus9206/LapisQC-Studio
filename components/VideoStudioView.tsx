@@ -33,6 +33,7 @@ import {
 } from '@/lib/types';
 import { pick, UI_COPY } from '@/lib/i18n';
 import { triggerDownload } from '@/lib/mediaClient';
+import { RestoredArchivedVideo } from '@/lib/mediaVault';
 import { PanelMediaAsset } from './ImageStudioView';
 import { CapCutTimelineEditor } from './CapCutTimelineEditor';
 import { AssetVaultRack } from './AssetVaultRack';
@@ -62,6 +63,7 @@ interface VideoStudioViewProps {
   ttsBmUrl?: string | null;
   finalVideoUrl?: string | null;
   finalVideoResolution?: '720p' | '1080p';
+  videoArchive?: RestoredArchivedVideo[];
   buildingSyncAll?: boolean;
   onBuildAllSyncMedia?: () => Promise<void>;
   onExportedFinalVideo?: (blob: Blob, resolution: '720p' | '1080p', mimeType: string) => Promise<void>;
@@ -86,6 +88,7 @@ export function VideoStudioView({
   ttsBmUrl,
   finalVideoUrl,
   finalVideoResolution,
+  videoArchive,
   buildingSyncAll,
   onBuildAllSyncMedia,
   onExportedFinalVideo,
@@ -871,6 +874,7 @@ export function VideoStudioView({
           ttsBmUrl={ttsBmUrl}
           finalVideoUrl={finalVideoUrl}
           finalVideoResolution={finalVideoResolution}
+          videoArchive={videoArchive}
           lang={lang}
           onClearVault={onClearVault}
         />
