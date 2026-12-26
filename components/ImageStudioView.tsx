@@ -253,7 +253,9 @@ export function ImageStudioView({
                     🔒 Nota Kunci Profil App (Kekal Ikut Link · Tidak Lari Tema)
                   </p>
                   <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80">
-                    Link dikunci: <span className="font-mono font-semibold">{project.targetDomain || project.targetUrl || 'Belum diisi'}</span> — nota ini kekal selagi link ada dan memandu semua idea, imej &amp; video.
+                    🔍 Link Kajian App (Ikut Projek): <span className="font-mono font-semibold">{project.targetDomain || project.targetUrl || 'Belum diisi'}</span>
+                    <br />
+                    📣 Link Promosi Video &amp; Media Sosial (Dikunci Tetap): <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300">https://fzhab.online</span>
                   </p>
                 </div>
                 {onAnalyzeAndLockAppBrief && (
@@ -273,7 +275,7 @@ export function ImageStudioView({
                 )}
               </div>
               <textarea
-                rows={3}
+                rows={5}
                 value={appBriefNote}
                 onChange={(e) => onChangeAppBriefNote(e.target.value)}
                 placeholder="Tekan 'Auto-Analisis Link & Kunci Nota' di atas (atau tulis sendiri): App ini untuk apa, masalah apa yang diselesaikan, cara kerja & ciri utama..."
