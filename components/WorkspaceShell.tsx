@@ -1547,8 +1547,8 @@ export function WorkspaceShell() {
           blob = await renderRealScreenshotPromoVideo({
             screenshotDataUrls: shotList,
             logoDataUrl:
-              brandLogo?.previewUrl ||
-              (brandLogo?.dataBase64 ? `data:${brandLogo.mimeType || 'image/png'};base64,${brandLogo.dataBase64}` : null),
+              logo?.previewUrl ||
+              (logo?.dataBase64 ? `data:${logo.mimeType || 'image/png'};base64,${logo.dataBase64}` : null),
             appName: activeProject.appName || 'Bersama FZ App',
             targetDomain: activeProject.targetDomain || activeProject.targetUrl || 'fzhab.online',
             aspectRatio: activeProject.aspectRatio,
