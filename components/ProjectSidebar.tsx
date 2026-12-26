@@ -4,6 +4,7 @@ import { useState } from 'react';
 import {
   CheckCircle2,
   Clapperboard,
+  FolderArchive,
   FolderKanban,
   Globe,
   Image as ImageIcon,
@@ -72,6 +73,12 @@ export function ProjectSidebar({
       label: pick(UI_COPY.nav.video, lang),
       icon: Clapperboard,
       locked: !gateImagesApproved,
+    },
+    {
+      id: 'vault',
+      label: pick(UI_COPY.nav.vault, lang),
+      icon: FolderArchive,
+      locked: false,
     },
   ];
 

@@ -36,6 +36,7 @@ import { pick, UI_COPY } from '@/lib/i18n';
 import { composeRealAppPromoPanel3 } from '@/lib/panel3Composite';
 import { renderRealScreenshotPromoVideo } from '@/lib/panel3VideoMaker';
 import {
+  clearActiveDraftVaultOnly,
   clearProjectVault,
   loadProjectVault,
   RestoredArchivedVideo,
@@ -74,6 +75,7 @@ import { AuditQcView, ManualQcIssueInput } from './AuditQcView';
 import { PlayStoreTrackerView } from './PlayStoreTrackerView';
 import { EditablePanelFields, ImageStudioView, PanelMediaAsset } from './ImageStudioView';
 import { VideoStudioView } from './VideoStudioView';
+import { FinishedVideoVaultView } from './FinishedVideoVaultView';
 import { DomainGuideModal } from './DomainGuideModal';
 
 type ThemeMode = 'light' | 'dark' | 'system';
@@ -1511,8 +1513,25 @@ export function WorkspaceShell() {
     );
     showToast(
       lang === 'bm'
-        ? `🎬 Video Akhir (${resolution}) berjaya disimpan ke Peti Hasil!`
-        : `🎬 Final Video (${resolution}) saved to Asset Vault!`
+        ? `🎬 Video Siap (${resolution}) dipindahkan ke Tab 5: Simpanan Video!`
+        : `🎬 Finished Video (${resolution}) archived to Tab 5: Video Vault!`
+    );
+  }
+
+  async function handleStartFreshVideoCampaign() {
+    if (!activeProject) return;
+    // Kosongkan HANYA meja kerja aktif — semua video siap dalam Tab 5 Simpanan Video kekal selamat!
+    await clearActiveDraftVaultOnly(activeProject.id);
+    setPanelMedia({});
+    setVaultBgmUrl(null);
+    setVaultTtsBmUrl(null);
+    setFinalVideoUrl(null);
+    setIdeas([]);
+    setActiveTab('images');
+    showToast(
+      lang === 'bm'
+        ? '✨ Meja kerja bersih! Video lama selamat di Tab 5 Simpanan Video — mula cipta video baharu sekarang.'
+        : '✨ Workspace cleared! Previous videos stay safely in Tab 5 Video Vault.'
     );
   }
 
@@ -1571,6 +1590,31 @@ export function WorkspaceShell() {
         const fallbackShot = media?.dataUrl ? [media.dataUrl] : [];
         const shotList = realShots.length > 0 ? realShots : fallbackShot;
         if (shotList.length > 0) {
+          // Jana suara pembaca BM (TTS) khas untuk Video 3 supaya Video 3 100% ada SUARA + MUZIK!
+          let panel3TtsUrl: string | null = null;
+          const panel3Script = (
+            panel.voiceoverBm ||
+            panel.captionBm ||
+            `Cuba ${activeProject.appName || 'aplikasi kami'} sekarang secara percuma di ${activeProject.targetDomain || 'fzhab.online'}.`
+          ).trim();
+          try {
+            const ttsRes = await fetch('/api/media/tts', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                text: panel3Script,
+                voiceName: 'Kore',
+                langLabel: 'Bahasa Malaysia',
+              }),
+            });
+            if (ttsRes.ok) {
+              const ttsBlob = await ttsRes.blob();
+              panel3TtsUrl = URL.createObjectURL(ttsBlob);
+            }
+          } catch {
+            panel3TtsUrl = null;
+          }
+
           blob = await renderRealScreenshotPromoVideo({
             screenshotDataUrls: shotList,
             logoDataUrl:
@@ -1582,6 +1626,8 @@ export function WorkspaceShell() {
             durationSeconds: Math.max(4, Math.min(20, Math.round(panel.durationSeconds || 9))),
             steps: panel.howToSteps,
             fallbackCaption: panel.onScreenTextBm || panel.captionBm || '',
+            ttsAudioUrl: panel3TtsUrl,
+            bgmAudioUrl: vaultBgmUrl,
           });
         } else {
           throw new Error(
@@ -1874,6 +1920,11 @@ export function WorkspaceShell() {
                   id: 'video',
                   label: pick(UI_COPY.nav.video, lang),
                   locked: !activeProject?.gateImagesApproved,
+                },
+                {
+                  id: 'vault',
+                  label: `${pick(UI_COPY.nav.vault, lang)} (${videoArchive.length})`,
+                  locked: false,
                 },
               ] as const
             ).map((item) => {
@@ -2190,7 +2241,7 @@ export function WorkspaceShell() {
               {/* Mobile Tab Switcher */}
               <LayoutGroup id="mobile-nav-switcher">
                 <div className="mb-5 flex gap-1 overflow-x-auto rounded-xl bg-slate-200/75 p-1 md:hidden dark:bg-slate-800/90">
-                  {(['audit', 'playstore', 'images', 'video'] as WorkspaceTabId[]).map((t) => (
+                  {(['audit', 'playstore', 'images', 'video', 'vault'] as WorkspaceTabId[]).map((t) => (
                     <button
                       key={t}
                       type="button"
@@ -2336,6 +2387,14 @@ export function WorkspaceShell() {
                         onRenderAllVideos={handleRenderAllVideos}
                         onChangeScreenshots={setScreenshots}
                         onApproveImagesGate={handleApproveImagesGate}
+                      />
+                    ) : activeTab === 'vault' ? (
+                      <FinishedVideoVaultView
+                        project={activeProject}
+                        videoArchive={videoArchive}
+                        lang={lang}
+                        onStartFreshVideo={handleStartFreshVideoCampaign}
+                        onGoToVideoEditor={() => setActiveTab('video')}
                       />
                     ) : (
                       <VideoStudioView

@@ -27,7 +27,7 @@ export type PanelRoleId =
   | 'viral_cliffhanger'
   | 'app_promo_trust_proof'
   | 'viral_ending_cta';
-export type WorkspaceTabId = 'audit' | 'playstore' | 'images' | 'video';
+export type WorkspaceTabId = 'audit' | 'playstore' | 'images' | 'video' | 'vault';
 
 export interface QcSummary {
   criticalOpen: number;

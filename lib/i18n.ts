@@ -6,7 +6,8 @@ export const UI_COPY = {
     audit: { bm: 'Audit QC', en: 'QC Audit' },
     playstore: { bm: 'Play Store', en: 'Play Store' },
     images: { bm: 'Studio Imej', en: 'Image Studio' },
-    video: { bm: 'Video 36s', en: 'Video 36s' },
+    video: { bm: 'Editor Video', en: 'Video Editor' },
+    vault: { bm: 'Simpanan Video', en: 'Video Vault' },
   },
   auth: {
     signIn: { bm: 'Log Masuk Google', en: 'Sign in with Google' },

@@ -264,6 +264,17 @@ export async function loadProjectVault(projectId: string): Promise<RestoredProje
   };
 }
 
+export async function clearActiveDraftVaultOnly(projectId: string): Promise<void> {
+  await Promise.all([
+    idbDelete(panelKey(projectId, 1)),
+    idbDelete(panelKey(projectId, 2)),
+    idbDelete(panelKey(projectId, 3)),
+    idbDelete(panelKey(projectId, 4)),
+    idbDelete(audioKey(projectId)),
+    idbDelete(finalVideoKey(projectId)),
+  ]);
+}
+
 export async function clearProjectVault(projectId: string): Promise<void> {
   await Promise.all([
     idbDelete(panelKey(projectId, 1)),

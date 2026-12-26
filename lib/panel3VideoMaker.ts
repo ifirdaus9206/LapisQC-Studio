@@ -15,6 +15,8 @@ export interface Panel3VideoInput {
   durationSeconds?: number;
   steps?: Array<{ titleBm?: string; titleEn?: string; onScreenText?: string }>;
   fallbackCaption?: string;
+  ttsAudioUrl?: string | null;
+  bgmAudioUrl?: string | null;
 }
 
 function loadHtmlImage(src: string): Promise<HTMLImageElement> {
@@ -86,10 +88,75 @@ export async function renderRealScreenshotPromoVideo(input: Panel3VideoInput): P
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D tidak disokong pada pelayar ini.');
 
-  const stream = canvas.captureStream(30);
+  const canvasStream = canvas.captureStream(30);
+  const audioCtx = new AudioContext();
+  if (audioCtx.state === 'suspended') {
+    await audioCtx.resume().catch(() => {});
+  }
+  const audioDest = audioCtx.createMediaStreamDestination();
+  const tempAudios: HTMLAudioElement[] = [];
+
+  // Mix BM TTS voiceover directly into Video 3
+  let ttsEl: HTMLAudioElement | null = null;
+  if (input.ttsAudioUrl) {
+    try {
+      ttsEl = document.createElement('audio');
+      ttsEl.src = input.ttsAudioUrl;
+      ttsEl.crossOrigin = 'anonymous';
+      const ttsSrc = audioCtx.createMediaElementSource(ttsEl);
+      const ttsGain = audioCtx.createGain();
+      ttsGain.gain.value = 1.0;
+      ttsSrc.connect(ttsGain).connect(audioDest);
+      tempAudios.push(ttsEl);
+    } catch {
+      ttsEl = null;
+    }
+  }
+
+  // Mix soft BGM directly into Video 3 (or gentle WebAudio ambient pad if no BGM file yet)
+  let bgmEl: HTMLAudioElement | null = null;
+  const fallbackOscs: OscillatorNode[] = [];
+  if (input.bgmAudioUrl) {
+    try {
+      bgmEl = document.createElement('audio');
+      bgmEl.src = input.bgmAudioUrl;
+      bgmEl.crossOrigin = 'anonymous';
+      bgmEl.loop = true;
+      const bgmSrc = audioCtx.createMediaElementSource(bgmEl);
+      const bgmGain = audioCtx.createGain();
+      bgmGain.gain.value = 0.22;
+      bgmSrc.connect(bgmGain).connect(audioDest);
+      tempAudios.push(bgmEl);
+    } catch {
+      bgmEl = null;
+    }
+  } else {
+    // Gentle warm ambient pad so Video 3 ALWAYS has clean background music even before BGM is generated
+    try {
+      const padGain = audioCtx.createGain();
+      padGain.gain.value = 0.045;
+      padGain.connect(audioDest);
+      for (const freq of [261.63, 329.63, 392.0]) {
+        const osc = audioCtx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        osc.connect(padGain);
+        osc.start();
+        fallbackOscs.push(osc);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  const combinedStream = new MediaStream([
+    ...canvasStream.getVideoTracks(),
+    ...audioDest.stream.getAudioTracks(),
+  ]);
+
   const mimeCandidates = [
-    'video/webm;codecs=vp9',
-    'video/webm;codecs=vp8',
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
     'video/webm',
     'video/mp4',
   ];
@@ -97,7 +164,7 @@ export async function renderRealScreenshotPromoVideo(input: Panel3VideoInput): P
     mimeCandidates.find((m) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m)) ||
     'video/webm';
 
-  const recorder = new MediaRecorder(stream, {
+  const recorder = new MediaRecorder(combinedStream, {
     mimeType: chosenMime,
     videoBitsPerSecond: 3_500_000,
   });
@@ -107,7 +174,21 @@ export async function renderRealScreenshotPromoVideo(input: Panel3VideoInput): P
   };
 
   const recordingDone = new Promise<Blob>((resolve, reject) => {
-    recorder.onstop = () => resolve(new Blob(chunks, { type: chosenMime }));
+    recorder.onstop = () => {
+      tempAudios.forEach((el) => {
+        el.pause();
+        el.src = '';
+      });
+      fallbackOscs.forEach((osc) => {
+        try {
+          osc.stop();
+        } catch {
+          // ignore
+        }
+      });
+      void audioCtx.close().catch(() => {});
+      resolve(new Blob(chunks, { type: chosenMime }));
+    };
     recorder.onerror = () => reject(new Error('Gagal merakam Video 3 tangkapan skrin sebenar.'));
   });
 
@@ -120,6 +201,8 @@ export async function renderRealScreenshotPromoVideo(input: Panel3VideoInput): P
   const cleanApp = (input.appName || 'Bersama FZ App').slice(0, 34);
 
   recorder.start(200);
+  if (bgmEl) void bgmEl.play().catch(() => {});
+  if (ttsEl) void ttsEl.play().catch(() => {});
   const startTime = performance.now();
 
   await new Promise<void>((resolve) => {
