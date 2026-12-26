@@ -188,8 +188,10 @@ export function WorkspaceShell() {
   useEffect(() => {
     if (!activeProjectId) return;
     try {
-      const savedBrief = localStorage.getItem(`lapisqc_app_brief_${activeProjectId}`) || '';
-      setAppBriefNote(savedBrief);
+      const savedBrief = (localStorage.getItem(`lapisqc_app_brief_${activeProjectId}`) || '').trim();
+      // Jika tersimpan hanya domain kosong (cth. "morningglowai.fzhab.online"), kosongkan supaya sedia dianalisis penuh
+      const isBareDomainOnly = savedBrief && !savedBrief.includes(' ') && !savedBrief.includes('\n');
+      setAppBriefNote(isBareDomainOnly ? '' : savedBrief);
     } catch {
       setAppBriefNote('');
     }
@@ -206,19 +208,33 @@ export function WorkspaceShell() {
   }
 
   async function handleAnalyzeAndLockAppBrief() {
-    if (!activeProject?.targetUrl) return;
+    const rawTarget = (activeProject?.targetUrl || activeProject?.targetDomain || '').trim();
+    if (!rawTarget) {
+      setStudioError('Sila masukkan pautan atau domain aplikasi terlebih dahulu.');
+      return;
+    }
+    const normalizedUrl = /^https?:\/\//i.test(rawTarget) ? rawTarget : `https://${rawTarget}`;
+    setStudioError(null);
     setAnalyzingBrief(true);
     try {
       const res = await fetch('/api/brand/auto-fetch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: activeProject.targetUrl }),
+        body: JSON.stringify({
+          targetUrl: normalizedUrl,
+          targetDomain: activeProject?.targetDomain,
+          appName: activeProject?.appName,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Gagal menganalisis pautan app.');
       const builtNote =
         (typeof data.appBriefNoteBm === 'string' && data.appBriefNoteBm.trim()) ||
-        `App: ${data.appName || activeProject.appName} (${data.targetDomain || activeProject.targetDomain}). ${data.brandTagline || ''}. ${data.howToTryPanel3Bm || ''}`.trim();
+        [
+          `📌 App Ini Dibina Untuk Apa: ${data.appName || activeProject?.appName || 'Aplikasi Web'}`,
+          `⚙️ Cara Kerja Link & App Ini: ${data.brandTagline || ''} ${data.howToTryPanel3Bm || ''}`.trim(),
+          `🌐 Link & Domain Dikunci: ${data.targetUrl || normalizedUrl}`,
+        ].join('\n');
       handleChangeAppBriefNote(builtNote);
       showToast('🔒 Nota Kunci Profil App berjaya dianalisis & dikunci kekal pada link!');
     } catch (err) {

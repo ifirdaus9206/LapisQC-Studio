@@ -54,10 +54,11 @@ export async function POST(req: Request) {
   try {
     const body = (await req.json()) as {
       targetUrl?: string;
+      url?: string;
       targetDomain?: string;
       appName?: string;
     };
-    const fullUrl = normalizeTargetUrl(body.targetUrl, body.targetDomain);
+    const fullUrl = normalizeTargetUrl(body.targetUrl || body.url, body.targetDomain);
     if (!fullUrl) {
       return NextResponse.json(
         { error: 'Sila masukkan pautan atau domain aplikasi yang sah (contoh: https://morningglowai.fzhab.online).' },
@@ -241,11 +242,31 @@ export async function POST(req: Request) {
       .trim()
       .slice(0, 2200);
 
-    let aiAutofill = {
-      appName: body.appName?.trim() || pageTitle.split(/[—–|-]/)[0]?.trim() || hostname,
+    const appLabel = body.appName?.trim() || pageTitle.split(/[—–|-]/)[0]?.trim() || hostname;
+    const summaryDesc =
+      metaDesc.trim() ||
+      plainText.slice(0, 240).trim() ||
+      `Aplikasi web pintar ${appLabel} di ${hostname} yang membantu pengguna harian dengan pengalaman pantas dan mesra telefon.`;
+
+    const fallbackBriefNote = [
+      `📌 App Ini Dibina Untuk Apa: ${appLabel} ialah aplikasi web pintar yang membantu pengguna menyelesaikan tugasan harian secara pantas terus dari pelayar atau telefon.`,
+      `⚙️ Cara Kerja Link & App Ini: Apabila pengguna membuka ${fullUrl}, sistem memaparkan antara muka interaktif (${summaryDesc.slice(0, 150)}).`,
+      `💡 Masalah Yang Diselesaikan: Memudahkan pengguna mendapatkan hasil segera tanpa proses rumit atau pemasangan berat.`,
+      `🌐 Link & Domain Dikunci: ${fullUrl}`,
+    ].join('\n');
+
+    let aiAutofill: {
+      appName: string;
+      brandTagline: string;
+      selectedStyle: 'cinematic' | 'stylized3d' | 'photorealistic' | 'comic';
+      howToTryPanel3Bm: string;
+      appBriefNoteBm: string;
+    } = {
+      appName: appLabel,
       brandTagline: metaDesc.slice(0, 140) || `Aplikasi pintar ${hostname} — cuba percuma sekarang!`,
-      selectedStyle: 'cinematic' as 'cinematic' | 'stylized3d' | 'photorealistic' | 'comic',
+      selectedStyle: 'cinematic',
       howToTryPanel3Bm: `Buka ${hostname}, cuba ciri utama secara percuma di skrin utama, dan lihat hasil pintar dalam beberapa saat.`,
+      appBriefNoteBm: fallbackBriefNote,
     };
 
     try {
@@ -264,13 +285,13 @@ Pulangkan HANYA JSON sah tanpa markdown:
   "brandTagline": "Tagline Bahasa Malaysia pendek yang paling menarik perhatian (maks 90 aksara)",
   "selectedStyle": "Pilih SATU terbaik daripada: cinematic | stylized3d | photorealistic | comic",
   "howToTryPanel3Bm": "Arahan jelas 2 ayat Bahasa Malaysia untuk Video Panel 3 (Imej 3) tentang cara paling menarik & mudah untuk penonton mencuba aplikasi ini di ${hostname} secara percuma.",
-  "appBriefNoteBm": "Nota ringkas & padat (3-4 baris Bahasa Malaysia): (1) App ini sebenarnya app apa, (2) Masalah harian apa yang diselesaikan, (3) Ciri utama & cara kerja app, (4) Domain rasmi ${hostname}. Nota ini akan dikunci untuk memastikan semua idea cerita, prompt imej & video tidak lari tema."
+  "appBriefNoteBm": "Nota lengkap 4 baris Bahasa Malaysia mengikut format tepat ini:\\n📌 App Ini Dibina Untuk Apa: ...\\n⚙️ Cara Kerja Link & App Ini: ...\\n💡 Masalah Yang Diselesaikan: ...\\n🌐 Link & Domain Dikunci: ${fullUrl}"
 }`;
 
       const res = await ai.models.generateContent({
         model: 'gemini-3.5-flash-lite',
         contents: prompt,
-        config: { responseMimeType: 'application/json', maxOutputTokens: 500 },
+        config: { responseMimeType: 'application/json', maxOutputTokens: 700 },
       });
       const parsed = extractJsonFromText<Partial<typeof aiAutofill>>(res.text);
       const styleAlias: Record<string, 'cinematic' | 'stylized3d' | 'photorealistic' | 'comic'> = {
@@ -290,10 +311,8 @@ Pulangkan HANYA JSON sah tanpa markdown:
       if (parsed.howToTryPanel3Bm) {
         aiAutofill.howToTryPanel3Bm = String(parsed.howToTryPanel3Bm).slice(0, 500);
       }
-      if ((parsed as Record<string, unknown>).appBriefNoteBm) {
-        (aiAutofill as Record<string, unknown>).appBriefNoteBm = String(
-          (parsed as Record<string, unknown>).appBriefNoteBm
-        ).slice(0, 900);
+      if (parsed.appBriefNoteBm && String(parsed.appBriefNoteBm).trim().length > 40) {
+        aiAutofill.appBriefNoteBm = String(parsed.appBriefNoteBm).slice(0, 1200);
       }
     } catch {
       // guna fallback bersih

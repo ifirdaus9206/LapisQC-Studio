@@ -84,6 +84,7 @@ export function VideoStudioView({
   onGoToImages,
   onUpdateProject,
   onUpdatePanelDurations,
+  onApplyVoiceoverScripts,
   onRenderVideo,
   onRenderAllVideos,
   bgmUrl,
@@ -132,6 +133,9 @@ export function VideoStudioView({
   const [elapsedInClip, setElapsedInClip] = useState(0);
   const [bottomTab, setBottomTab] = useState<BottomDrawerTab>('clips');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [editingClipNum, setEditingClipNum] = useState<1 | 2 | 3 | 4 | null>(null);
+  const [clipScriptDraft, setClipScriptDraft] = useState('');
+  const [savingClipScript, setSavingClipScript] = useState(false);
 
   const liveTotalSeconds = clipDurations[0] + clipDurations[1] + clipDurations[2] + clipDurations[3];
   const liveSchedule = useMemo(
@@ -298,6 +302,164 @@ export function VideoStudioView({
             <span>{videoError}</span>
           </div>
         )}
+
+        {/* KOTAK SEGI EMPAT TEPAT MENDATAR (----) CIPTA VIDEO 1 -> VIDEO 4 + TERUSKAN SAMBUNG 1 VIDEO */}
+        <div className="mx-4 mt-4 rounded-xl border border-indigo-500/40 bg-[#121723] p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+            <div>
+              <p className="text-xs font-bold text-white">
+                🎬 Cipta Video 1 → Video 4 (Mendatar ----) · {renderedCount}/4 Siap
+              </p>
+              <p className="text-[11px] text-slate-400">
+                Leret kiri ↔ kanan untuk edit atau ulang klip, kemudian tekan Teruskan untuk sambung jadi 1 video lengkap.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={!allHaveKeyframes || buildingSyncAll || anyRendering}
+                onClick={onBuildAllSyncMedia || onRenderAllVideos}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 text-xs font-bold text-white shadow hover:brightness-110 disabled:opacity-50 whitespace-nowrap"
+              >
+                {buildingSyncAll || anyRendering ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" />
+                )}
+                <span>Bina Video Keempat-empat Sekaligus</span>
+              </button>
+              <button
+                type="button"
+                disabled={renderedCount === 0}
+                onClick={() => {
+                  const el = document.getElementById('capcut-export-btn') as HTMLButtonElement | null;
+                  if (el) {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    el.click();
+                  }
+                }}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 text-xs font-bold text-slate-950 shadow hover:bg-emerald-400 disabled:opacity-40 whitespace-nowrap"
+              >
+                <Film className="h-3.5 w-3.5" />
+                <span>Teruskan · Sambung Jadi 1 Video</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-nowrap gap-2.5 overflow-x-auto pb-1.5 snap-x">
+            {([1, 2, 3, 4] as const).map((n) => {
+              const panel = panels.find((p) => p.panelNumber === n);
+              const media = panelMedia[n];
+              const isRendering = Boolean(renderingPanels[n]);
+              const isEditingThis = editingClipNum === n;
+              return (
+                <div
+                  key={n}
+                  className="w-[175px] shrink-0 snap-start rounded-xl border border-slate-700/80 bg-[#0B0E14] p-2"
+                >
+                  <div className="mb-1.5 flex items-center justify-between text-[11px]">
+                    <span className="font-bold text-white">Video {n}</span>
+                    <span className={media?.videoUrl ? 'text-emerald-400 font-semibold' : 'text-slate-400'}>
+                      {media?.videoUrl ? 'MP4 ✓' : media?.dataUrl ? 'Imej' : 'Kosong'}
+                    </span>
+                  </div>
+                  <div className="relative aspect-[9/16] w-full overflow-hidden rounded-lg bg-black">
+                    {media?.videoUrl ? (
+                      <video src={media.videoUrl} controls playsInline className="h-full w-full object-cover" />
+                    ) : media?.dataUrl ? (
+                      <img src={media.dataUrl} alt={`Video ${n}`} className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="flex h-full items-center justify-center text-[10px] text-slate-500">
+                        Belum ada imej
+                      </div>
+                    )}
+                    {isRendering && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-black/75 text-white">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span className="text-[10px]">Menjana...</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {isEditingThis && (
+                    <div className="mt-2 space-y-1.5">
+                      <textarea
+                        rows={2}
+                        value={clipScriptDraft}
+                        onChange={(e) => setClipScriptDraft(e.target.value)}
+                        placeholder="Edit ayat suara babak ini..."
+                        className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-white outline-none focus:border-indigo-500"
+                      />
+                      <div className="flex gap-1">
+                        <button
+                          type="button"
+                          disabled={savingClipScript}
+                          onClick={async () => {
+                            if (!panel) return;
+                            setSavingClipScript(true);
+                            try {
+                              await onApplyVoiceoverScripts([
+                                {
+                                  panelNumber: n,
+                                  voiceoverBm: clipScriptDraft.trim(),
+                                  voiceoverEn: panel.voiceoverEn || clipScriptDraft.trim(),
+                                },
+                              ]);
+                              setEditingClipNum(null);
+                            } finally {
+                              setSavingClipScript(false);
+                            }
+                          }}
+                          className="flex-1 rounded bg-emerald-600 py-1 text-[10px] font-bold text-white hover:bg-emerald-500"
+                        >
+                          {savingClipScript ? '...' : 'Simpan'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingClipNum(null)}
+                          className="rounded bg-slate-700 px-2 py-1 text-[10px] text-slate-200"
+                        >
+                          Batal
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="mt-2 flex gap-1">
+                    <button
+                      type="button"
+                      disabled={!media?.dataBase64 || isRendering}
+                      onClick={() => onRenderVideo(n)}
+                      className="inline-flex h-7 flex-1 items-center justify-center rounded bg-indigo-600 text-[11px] font-semibold text-white hover:bg-indigo-500 disabled:opacity-40"
+                    >
+                      {media?.videoUrl ? 'Ulang' : 'Jana'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingClipNum(isEditingThis ? null : n);
+                        setClipScriptDraft(panel?.voiceoverBm || panel?.captionBm || '');
+                      }}
+                      className="inline-flex h-7 items-center justify-center rounded border border-slate-700 bg-slate-800 px-2 text-[11px] font-semibold text-slate-200 hover:bg-slate-700"
+                    >
+                      Edit
+                    </button>
+                    {media?.videoUrl && (
+                      <button
+                        type="button"
+                        onClick={() => triggerDownload(media.videoUrl!, `video-${n}.mp4`)}
+                        className="inline-flex h-7 items-center justify-center rounded border border-emerald-700 bg-emerald-950/60 px-1.5 text-emerald-300 hover:bg-emerald-900"
+                        aria-label={`Muat turun Video ${n}`}
+                      >
+                        <Download className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
 
         {/* CENTER MONITOR (1 SKRIN PRATONTON TUNGGAL DENGAN 1 SUARA BERSIH — TENGAH KEMAS DI TELEFON) */}
         <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-center">

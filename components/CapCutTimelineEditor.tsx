@@ -685,6 +685,7 @@ export function CapCutTimelineEditor({
           </div>
 
           <button
+            id="capcut-export-btn"
             type="button"
             disabled={exporting || readyClips.length === 0}
             onClick={handleExportCombinedVideo}
@@ -693,10 +694,10 @@ export function CapCutTimelineEditor({
             {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Film className="h-4 w-4" />}
             {exporting
               ? lang === 'bm'
-                ? `Mengeksport ${exportProgress}%...`
+                ? `Menyambung ${exportProgress}%...`
                 : `Exporting ${exportProgress}%...`
               : lang === 'bm'
-                ? `Eksport 1 Video (${exportRes})`
+                ? `Teruskan · Sambung 1 Video (${exportRes})`
                 : `Export 1 Video (${exportRes})`}
           </button>
         </div>
@@ -711,53 +712,74 @@ export function CapCutTimelineEditor({
         <span>00:{String(totalTimelineSec).padStart(2, '0')}</span>
       </div>
 
-      {/* Templat 1-Klik + Skor Viral AI + Cadangan Hashtag & Waktu Pos Malaysia */}
-      <div className="mt-4 grid gap-3 md:grid-cols-3">
-        <div className="rounded-xl border border-violet-200 bg-violet-50/50 p-3 dark:border-violet-900/50 dark:bg-violet-950/20">
-          <p className="text-[11px] font-bold text-violet-800 dark:text-violet-300">
-            ⚡ Templat 1-Klik CapCut
-          </p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={() => applyCapCutTemplate('cat_viral')}
-              className="rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 border border-violet-200 hover:bg-violet-100 dark:bg-slate-900 dark:text-slate-200 dark:border-violet-800"
-            >
-              🐱 Kucing Viral
-            </button>
-            <button
-              type="button"
-              onClick={() => applyCapCutTemplate('family_warm')}
-              className="rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 border border-violet-200 hover:bg-violet-100 dark:bg-slate-900 dark:text-slate-200 dark:border-violet-800"
-            >
-              👨‍👩‍👧 Keluarga
-            </button>
-            <button
-              type="button"
-              onClick={() => applyCapCutTemplate('app_fast')}
-              className="rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 border border-violet-200 hover:bg-violet-100 dark:bg-slate-900 dark:text-slate-200 dark:border-violet-800"
-            >
-              📱 Promo Pantas
-            </button>
+      {/* BAR RINGKAS: MOD SUARA + TEMPLAT + SKOR VIRAL + # AYAT & HASHTAG */}
+      <div className="mt-3 grid gap-2.5 lg:grid-cols-2">
+        <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-300">
+              <Mic className="h-3.5 w-3.5" />
+              Mod Suara:
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { id: 'character_only' as const, label: '🗣️ Watak' },
+                  { id: 'tts_only' as const, label: '🎙️ Suara BM' },
+                  { id: 'both' as const, label: '🔊 Gabung' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setVoiceMode(opt.id)}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                    voiceMode === opt.id
+                      ? 'bg-emerald-500 text-slate-950'
+                      : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
 
-        <div className="rounded-xl border border-sky-200 bg-sky-50/50 p-3 dark:border-sky-900/50 dark:bg-sky-950/20">
-          <div className="flex items-center justify-between">
-            <p className="text-[11px] font-bold text-sky-800 dark:text-sky-300">📊 Skor Viral AI</p>
-            <span className="rounded bg-sky-600 px-2 py-0.5 font-mono text-xs font-bold text-white">
-              {viralScore}/100
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-bold text-violet-300">⚡ Gaya:</span>
+              <button
+                type="button"
+                onClick={() => applyCapCutTemplate('cat_viral')}
+                className="rounded-md bg-slate-800 px-2 py-1 text-[11px] font-semibold text-slate-200 hover:bg-violet-600"
+              >
+                🐱 Viral
+              </button>
+              <button
+                type="button"
+                onClick={() => applyCapCutTemplate('family_warm')}
+                className="rounded-md bg-slate-800 px-2 py-1 text-[11px] font-semibold text-slate-200 hover:bg-violet-600"
+              >
+                👨‍👩‍👧 Keluarga
+              </button>
+              <button
+                type="button"
+                onClick={() => applyCapCutTemplate('app_fast')}
+                className="rounded-md bg-slate-800 px-2 py-1 text-[11px] font-semibold text-slate-200 hover:bg-violet-600"
+              >
+                📱 Promo
+              </button>
+            </div>
+            <span className="rounded bg-sky-500/20 px-2 py-0.5 font-mono text-[11px] font-bold text-sky-300">
+              Skor {viralScore}/100 · Pos 7:30 PG / 8:30 MLM
             </span>
           </div>
-          <p className="mt-1.5 text-[11px] text-slate-600 dark:text-slate-300">
-            ⏰ Waktu Pos FYP Malaysia: <b>7:30 PG</b> · <b>12:30 TGH</b> · <b>8:30 MLM</b>
-          </p>
         </div>
 
-        <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-3 dark:border-amber-900/50 dark:bg-amber-950/20">
+        {/* # AYAT KAPSYEN & HASHTAG LENGKAP */}
+        <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-3">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] font-bold text-amber-800 dark:text-amber-300">
-              #️⃣ Cadangan Kapsyen &amp; Hashtag FYP
+            <p className="text-[11px] font-bold text-amber-300">
+              #️⃣ Ayat Kapsyen &amp; Hashtag FYP (Siap Salin)
             </p>
             <button
               type="button"
@@ -766,63 +788,17 @@ export function CapCutTimelineEditor({
                 setCopiedPack(true);
                 setTimeout(() => setCopiedPack(false), 1800);
               }}
-              className="rounded bg-amber-600 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-amber-700"
+              className="rounded-md bg-amber-500 px-2.5 py-1 text-[10px] font-bold text-slate-950 hover:bg-amber-400"
             >
-              {copiedPack ? '✓ Disalin!' : 'Salin Semua'}
+              {copiedPack ? '✓ Disalin!' : 'Salin Ayat & #Hashtag'}
             </button>
           </div>
-          <p className="mt-1 line-clamp-2 text-[10px] text-slate-600 dark:text-slate-300">
+          <p className="mt-1.5 text-[11px] leading-relaxed text-slate-200">
+            {suggestedCaption}
+          </p>
+          <p className="mt-1 font-mono text-[10px] text-amber-300/90 break-words">
             {suggestedHashtags}
           </p>
-        </div>
-      </div>
-
-      {/* Pilihan Mod Suara (3 Butang Besar Mesra Telefon) */}
-      <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 dark:border-emerald-900/50 dark:bg-emerald-950/20">
-        <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
-          <Mic className="h-3.5 w-3.5" />
-          <span>{lang === 'bm' ? 'Pilih Mod Suara Untuk Video Akhir:' : 'Select Voice Mode for Final Video:'}</span>
-        </p>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          {(
-            [
-              {
-                id: 'character_only' as const,
-                label: '🗣️ Watak Bercakap Sahaja',
-                desc: 'Guna audio lip-sync asal dari watak dalam video',
-              },
-              {
-                id: 'tts_only' as const,
-                label: '🎙️ Suara Pembaca BM (TTS)',
-                desc: 'Suara pembaca BM yang jelas (audio klip disenyapkan)',
-              },
-              {
-                id: 'both' as const,
-                label: '🔊 Kedua-duanya',
-                desc: 'Gabung suara watak + suara pembaca BM serentak',
-              },
-            ] as const
-          ).map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => setVoiceMode(opt.id)}
-              className={`min-h-[48px] rounded-lg border px-3 py-2 text-left transition-all ${
-                voiceMode === opt.id
-                  ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm'
-                  : 'border-slate-200 bg-white text-slate-800 hover:border-emerald-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
-              }`}
-            >
-              <div className="text-xs font-bold">{opt.label}</div>
-              <div
-                className={`mt-0.5 text-[10px] ${
-                  voiceMode === opt.id ? 'text-emerald-100' : 'text-slate-500 dark:text-slate-400'
-                }`}
-              >
-                {opt.desc}
-              </div>
-            </button>
-          ))}
         </div>
       </div>
 
@@ -1122,9 +1098,9 @@ export function CapCutTimelineEditor({
                 <button
                   type="button"
                   onClick={onGoToVault}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 text-xs font-bold text-white shadow hover:bg-indigo-700"
                 >
-                  <span>📦 {lang === 'bm' ? 'Pindah ke Simpanan (Tab 5)' : 'Open Vault (Tab 5)'}</span>
+                  <span>💾 {lang === 'bm' ? 'Simpan ke Video Siap (Tab 5)' : 'Save to Finished Vault (Tab 5)'}</span>
                 </button>
               )}
               {onDeleteFinalVideo && (
