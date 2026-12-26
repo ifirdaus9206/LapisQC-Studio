@@ -14,8 +14,6 @@ import {
   Save,
   Sliders,
   Square,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
 import {
   AspectRatioId,
@@ -127,7 +125,9 @@ export function VideoStudioView({
   const [savingConfig, setSavingConfig] = useState(false);
 
   const [playingSeq, setPlayingSeq] = useState(false);
-  const [previewMuted, setPreviewMuted] = useState(false);
+  // 1 suara sahaja pada satu masa ('character' = suara watak video, 'tts' = suara pembaca BM, 'muted' = bisu)
+  const [previewAudioSource, setPreviewAudioSource] = useState<'character' | 'tts' | 'muted'>('character');
+  const [previewTtsSpeed, setPreviewTtsSpeed] = useState<number>(1.0);
   const bgmAudioRef = useRef<HTMLAudioElement | null>(null);
   const ttsAudioRef = useRef<HTMLAudioElement | null>(null);
   const [seqIndex, setSeqIndex] = useState(0);
@@ -169,14 +169,17 @@ export function VideoStudioView({
     return () => clearInterval(tick);
   }, [playingSeq, seqIndex, liveSchedule]);
 
-  // Sync background music (BGM) and BM voiceover (TTS) with Sequential Preview playback
+  // Sync ONLY 1 clean voice track (never both native video voice + TTS at the same time!) + soft BGM
   useEffect(() => {
     const bgmEl = bgmAudioRef.current;
     const ttsEl = ttsAudioRef.current;
+    const isMutedAll = previewAudioSource === 'muted';
+    const playTtsOnly = previewAudioSource === 'tts';
+
     if (bgmEl) {
-      bgmEl.muted = previewMuted;
-      bgmEl.volume = 0.28;
-      if (playingSeq && bgmUrl) {
+      bgmEl.muted = isMutedAll;
+      bgmEl.volume = 0.22;
+      if (playingSeq && bgmUrl && !isMutedAll) {
         if (seqIndex === 0 && elapsedInClip === 0) bgmEl.currentTime = 0;
         void bgmEl.play().catch(() => {});
       } else {
@@ -184,16 +187,17 @@ export function VideoStudioView({
       }
     }
     if (ttsEl) {
-      ttsEl.muted = previewMuted;
+      ttsEl.muted = !playTtsOnly;
       ttsEl.volume = 1.0;
-      if (playingSeq && ttsBmUrl) {
+      ttsEl.playbackRate = previewTtsSpeed;
+      if (playingSeq && ttsBmUrl && playTtsOnly) {
         if (seqIndex === 0 && elapsedInClip === 0) ttsEl.currentTime = 0;
         void ttsEl.play().catch(() => {});
       } else {
         ttsEl.pause();
       }
     }
-  }, [playingSeq, previewMuted, bgmUrl, ttsBmUrl, seqIndex, elapsedInClip]);
+  }, [playingSeq, previewAudioSource, previewTtsSpeed, bgmUrl, ttsBmUrl, seqIndex, elapsedInClip]);
 
   if (!project.gateImagesApproved) {
     return (
@@ -534,24 +538,41 @@ export function VideoStudioView({
                 : `Render All 4 Clips (${liveTotalSeconds}s)`}
             </button>
 
-            <button
-              type="button"
-              onClick={() => setPreviewMuted((m) => !m)}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors whitespace-nowrap ${
-                previewMuted
-                  ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
-                  : 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
-              }`}
-            >
-              {previewMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
-              {previewMuted
-                ? lang === 'bm'
-                  ? 'Bunyi Bisu'
-                  : 'Muted'
-                : lang === 'bm'
-                  ? 'Bunyi & Muzik ON'
-                  : 'Sound & Music ON'}
-            </button>
+            <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-800">
+              {(
+                [
+                  { id: 'character', label: lang === 'bm' ? '🗣️ Watak' : '🗣️ Actor' },
+                  { id: 'tts', label: lang === 'bm' ? '🎙️ TTS BM' : '🎙️ BM TTS' },
+                  { id: 'muted', label: lang === 'bm' ? '🔇 Bisu' : '🔇 Mute' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setPreviewAudioSource(opt.id)}
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                    previewAudioSource === opt.id
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+              {previewAudioSource === 'tts' && (
+                <select
+                  value={previewTtsSpeed}
+                  onChange={(e) => setPreviewTtsSpeed(Number(e.target.value))}
+                  aria-label="Kelajuan suara TTS"
+                  className="ml-1 rounded-md border border-slate-300 bg-white px-1.5 py-1 font-mono text-[11px] text-slate-800 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+                >
+                  <option value={0.85}>0.85x</option>
+                  <option value={1.0}>1.0x</option>
+                  <option value={1.15}>1.15x</option>
+                  <option value={1.25}>1.25x</option>
+                </select>
+              )}
+            </div>
 
             <button
               type="button"
@@ -616,7 +637,7 @@ export function VideoStudioView({
                     key={activeMedia.videoUrl}
                     src={activeMedia.videoUrl}
                     autoPlay
-                    muted={previewMuted}
+                    muted={previewAudioSource !== 'character'}
                     playsInline
                     loop
                     controls={!playingSeq}

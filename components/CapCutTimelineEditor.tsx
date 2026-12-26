@@ -147,7 +147,9 @@ export function CapCutTimelineEditor({
   });
   const [transition, setTransition] = useState<TransitionKind>('fade');
   const [exportRes, setExportRes] = useState<ExportResolution>(finalVideoResolution ?? '720p');
-  const [voiceMode, setVoiceMode] = useState<VoiceMode>('both');
+  // Kunci 1 suara sahaja secara lalai supaya TIDAK berlaku suara berganda (satu cepat, satu lambat)
+  const [voiceMode, setVoiceMode] = useState<VoiceMode>('character_only');
+  const [voiceSpeed, setVoiceSpeed] = useState<number>(1.0);
   const [showCaptions, setShowCaptions] = useState(true);
   const [showLogoCta, setShowLogoCta] = useState(true);
   const [includeBgm, setIncludeBgm] = useState(true);
@@ -292,12 +294,13 @@ export function CapCutTimelineEditor({
         tempAudioEls.push(bgmEl);
       }
 
-      // Suara Pembaca BM (TTS)
+      // Suara Pembaca BM (TTS) dengan kawalan kelajuan tepat (elak terlalu cepat/lambat)
       let ttsEl: HTMLAudioElement | null = null;
       if (useTtsVoice && ttsBmUrl) {
         ttsEl = document.createElement('audio');
         ttsEl.src = ttsBmUrl;
         ttsEl.crossOrigin = 'anonymous';
+        ttsEl.playbackRate = voiceSpeed;
         const ttsSrc = audioCtx.createMediaElementSource(ttsEl);
         const ttsGain = audioCtx.createGain();
         ttsGain.gain.value = 1.0;
@@ -506,37 +509,59 @@ export function CapCutTimelineEditor({
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section className="rounded-2xl border border-slate-800 bg-[#0B0E14] p-4 sm:p-6 text-slate-100 shadow-xl">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800/90 pb-4">
         <div>
-          <span className="inline-flex items-center gap-1 rounded-md bg-violet-50 px-2 py-0.5 font-mono text-[11px] font-bold text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-0.5 font-mono text-[11px] font-bold text-cyan-300">
             <Sparkles className="h-3 w-3" />
-            {lang === 'bm' ? 'EDITOR CAPCUT MELINTANG (----) · MESRA TELEFON' : 'CAPCUT HORIZONTAL TIMELINE (----) · MOBILE READY'}
+            {lang === 'bm'
+              ? 'OPENCUT × AI STUDIO EDITOR (----) · 1 SUARA BERSIH'
+              : 'OPENCUT × AI STUDIO EDITOR (----) · SINGLE CLEAN VOICE'}
           </span>
-          <h3 className="mt-1.5 text-base font-semibold text-slate-900 dark:text-slate-100">
+          <h3 className="mt-1.5 text-base font-semibold text-white">
             {lang === 'bm'
-              ? 'Garis Masa Video, Suara & Muzik (Leret Kiri ↔ Kanan)'
-              : 'Horizontal Video, Voice & Music Timeline (Swipe Left ↔ Right)'}
+              ? 'Garis Masa Pro Multi-Trek (Video · Suara Tunggal · Muzik · Teks)'
+              : 'Pro Multi-Track Timeline (Video · Single Voice · Music · Text)'}
           </h3>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-0.5 text-xs text-slate-400">
             {lang === 'bm'
-              ? `Jumlah tempoh: ${totalTimelineSec}s · Pilih mod suara, edit Video 3 jika perlu, kemudian tekan Eksport 1 Video.`
-              : `Total length: ${totalTimelineSec}s · Pick voice mode, edit Video 3 if needed, then tap Export 1 Video.`}
+              ? `Jumlah tempoh: ${totalTimelineSec}s · Dikunci 1 trek suara sahaja supaya tiada lagi 2 suara bertindih cepat/lambat.`
+              : `Total length: ${totalTimelineSec}s · Locked to 1 clean voice track to prevent overlapping fast/slow voices.`}
           </p>
         </div>
 
-        {/* Pilihan Kualiti 720p / 1080p + Butang Eksport */}
+        {/* Pilihan Kelajuan Suara + Kualiti 720p / 1080p + Butang Eksport */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
+          <div className="flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-900/90 p-1">
+            <span className="px-1.5 font-mono text-[10px] text-slate-400">
+              {lang === 'bm' ? 'Laju:' : 'Speed:'}
+            </span>
+            {[0.85, 1.0, 1.15, 1.25].map((spd) => (
+              <button
+                key={spd}
+                type="button"
+                onClick={() => setVoiceSpeed(spd)}
+                className={`min-h-[34px] rounded-md px-2 py-1 font-mono text-[11px] font-semibold transition-colors ${
+                  voiceSpeed === spd
+                    ? 'bg-cyan-500 text-slate-950 shadow-sm'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {spd}x
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-900/90 p-1">
             {(['720p', '1080p'] as ExportResolution[]).map((res) => (
               <button
                 key={res}
                 type="button"
                 onClick={() => setExportRes(res)}
-                className={`min-h-[38px] rounded-md px-3 py-1 font-mono text-xs font-semibold transition-colors ${
+                className={`min-h-[34px] rounded-md px-2.5 py-1 font-mono text-xs font-semibold transition-colors ${
                   exportRes === res
-                    ? 'bg-[#2563EB] text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'text-slate-400 hover:text-white'
                 }`}
               >
                 {res}
@@ -548,7 +573,7 @@ export function CapCutTimelineEditor({
             type="button"
             disabled={exporting || readyClips.length === 0}
             onClick={handleExportCombinedVideo}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50 whitespace-nowrap"
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-emerald-500 px-4 text-xs font-bold text-slate-950 transition-colors hover:bg-emerald-400 disabled:opacity-50 whitespace-nowrap"
           >
             {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Film className="h-4 w-4" />}
             {exporting
@@ -560,6 +585,15 @@ export function CapCutTimelineEditor({
                 : `Export 1 Video (${exportRes})`}
           </button>
         </div>
+      </div>
+
+      {/* Pembaris Masa Pro Gaya OpenCut (00:00 -> Total) */}
+      <div className="mt-3 flex items-center justify-between rounded-lg border border-slate-800/80 bg-slate-950/90 px-3 py-1.5 font-mono text-[10px] text-slate-400 tabular-nums">
+        <span>00:00</span>
+        <span>00:{String(Math.round(totalTimelineSec * 0.25)).padStart(2, '0')}</span>
+        <span className="text-cyan-400">▼ 00:{String(Math.round(totalTimelineSec * 0.5)).padStart(2, '0')}</span>
+        <span>00:{String(Math.round(totalTimelineSec * 0.75)).padStart(2, '0')}</span>
+        <span>00:{String(totalTimelineSec).padStart(2, '0')}</span>
       </div>
 
       {/* Templat 1-Klik + Skor Viral AI + Cadangan Hashtag & Waktu Pos Malaysia */}
