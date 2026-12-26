@@ -277,7 +277,7 @@ export function CapCutTimelineEditor({
     '#fypmalaysia #tiktokmalaysia #ceritakita #kucingcomel #lawakmalaysia #tipshidup #usahawanmalaysia #aplikasimalaysia';
   const suggestedCaption =
     project.tiktokPack?.captionBm?.trim() ||
-    `Tonton sampai habis! 😱 Cuba ${project.appName || 'app pintar kami'} secara PERCUMA di ${(project.targetDomain || project.targetUrl || 'fzhab.online').replace(/^https?:\/\//i, '')}`;
+    `Tonton sampai habis! 😱 Cuba ${project.appName || 'pelbagai aplikasi pintar kami'} secara PERCUMA & langganan rasmi di https://fzhab.online`;
 
   function applyCapCutTemplate(tpl: 'cat_viral' | 'family_warm' | 'app_fast') {
     if (tpl === 'cat_viral') {
@@ -442,9 +442,7 @@ export function CapCutTimelineEditor({
       if (bgmEl) void bgmEl.play().catch(() => {});
       if (ttsEl) void ttsEl.play().catch(() => {});
 
-      const cleanDomain = (project.targetDomain || project.targetUrl || 'fzhab.online')
-        .replace(/^https?:\/\//i, '')
-        .replace(/\/.*$/, '');
+      const cleanDomain = 'fzhab.online';
 
       for (let i = 0; i < readyClips.length; i++) {
         const panelNum = readyClips[i];
@@ -1008,7 +1006,7 @@ export function CapCutTimelineEditor({
               type="text"
               value={customPanel3Caption}
               onChange={(e) => setCustomPanel3Caption(e.target.value)}
-              placeholder="cth: Buka morningglowai.fzhab.online — tekan Mula Percuma sekarang!"
+              placeholder="cth: Buka https://fzhab.online — tekan Mula Percuma sekarang!"
               className="w-full min-h-[44px] rounded-lg border border-amber-300 bg-white px-3 text-sm text-slate-900 dark:border-amber-800 dark:bg-slate-900 dark:text-slate-100"
             />
           </div>

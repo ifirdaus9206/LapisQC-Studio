@@ -229,10 +229,8 @@ export function VideoStudioView({
   const currentTotalSec = Math.min(liveTotalSeconds, elapsedBeforeCurrent + elapsedInClip);
   const playbackPct =
     liveTotalSeconds > 0 ? Math.min(100, Math.round((currentTotalSec / liveTotalSeconds) * 100)) : 0;
-  const domainDisplay =
-    (typeof project.targetDomain === 'string' && project.targetDomain.trim()) ||
-    (typeof project.targetUrl === 'string' ? project.targetUrl.replace(/^https?:\/\//i, '') : '') ||
-    'fzhab.online';
+  // Semua promosi video & tera air guna domain rasmi kumpulan Bersama FZ
+  const domainDisplay = 'fzhab.online';
   const tp = project.tiktokPack;
 
   async function handleSaveTiming() {

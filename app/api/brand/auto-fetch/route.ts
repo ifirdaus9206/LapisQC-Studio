@@ -265,7 +265,7 @@ export async function POST(req: Request) {
       appName: appLabel,
       brandTagline: metaDesc.slice(0, 140) || `Aplikasi pintar ${hostname} — cuba percuma sekarang!`,
       selectedStyle: 'cinematic',
-      howToTryPanel3Bm: `Buka ${hostname}, cuba ciri utama secara percuma di skrin utama, dan lihat hasil pintar dalam beberapa saat.`,
+      howToTryPanel3Bm: `Buka https://fzhab.online, pilih aplikasi ${appLabel} secara percuma dan lihat hasil pintar dalam beberapa saat.`,
       appBriefNoteBm: fallbackBriefNote,
     };
 

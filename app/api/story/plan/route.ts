@@ -152,7 +152,8 @@ export async function POST(req: NextRequest) {
   try {
     const body = requestSchema.parse(await req.json());
     const styleMeta = VISUAL_STYLES.find((s) => s.id === body.selectedStyle) ?? VISUAL_STYLES[0];
-    const domainDisplay = body.targetDomain.trim() || body.targetUrl;
+    // Semua promosi video, komen pinned & pautan bio guna domain rasmi kumpulan Bersama FZ
+    const domainDisplay = 'fzhab.online';
     const platformName = getSocialPlatformLabel(body.socialPlatform, 'en');
     const totalSec = body.targetVideoDurationSeconds;
     const schedule = computePanelSchedule(totalSec);
