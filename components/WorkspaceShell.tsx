@@ -1682,6 +1682,7 @@ export function WorkspaceShell() {
           motionPrompt: panel.videoMotionPrompt,
           spokenDialogueBm: panel.voiceoverBm || panel.captionBm || '',
           actorType,
+          characterBible,
           panelNumber,
           aspectRatio: activeProject.aspectRatio,
           resolution: activeProject.videoQuality,
@@ -1901,8 +1902,9 @@ export function WorkspaceShell() {
   }
 
   async function handleRenderAllVideos() {
+    const anyMissing = ([1, 2, 3, 4] as const).some((n) => panelMedia[n]?.dataBase64 && !panelMedia[n]?.videoUrl);
     for (const num of [1, 2, 3, 4] as const) {
-      if (panelMedia[num]?.dataBase64) {
+      if (panelMedia[num]?.dataBase64 && (!anyMissing || !panelMedia[num]?.videoUrl)) {
         await handleRenderVideo(num);
       }
     }

@@ -10,6 +10,7 @@ const requestSchema = z.object({
   motionPrompt: z.string().min(1).max(1400),
   spokenDialogueBm: z.string().max(800).optional().default(''),
   actorType: z.enum(['human', 'cat', 'cartoon3d']).optional().default('human'),
+  characterBible: z.string().max(600).optional().default(''),
   panelNumber: z.number().int().min(1).max(4).optional().default(1),
   aspectRatio: z.enum(['9:16', '16:9']).default('9:16'),
   resolution: z.enum(['360p', '720p']).default('360p'),
@@ -24,19 +25,25 @@ export async function POST(req: NextRequest) {
     const nativeClipSeconds = Math.max(4, Math.min(10, body.durationSeconds));
 
     const dialogue = body.spokenDialogueBm.trim();
+    const charDesc = body.characterBible.trim();
+    const voiceConsistencyLock =
+      body.actorType === 'cat'
+        ? `LOCKED VOICE IDENTITY (MUST BE IDENTICAL ACROSS ALL 4 CLIPS): Use ONE consistent, cute, warm, friendly Malaysian talking-cat voice (steady mid-high playful pitch, clear Bahasa Malaysia pronunciation — NEVER harsh, NEVER switch to a different voice between clips!).`
+        : `LOCKED VOICE IDENTITY (MUST BE IDENTICAL ACROSS ALL 4 CLIPS${charDesc ? ` — ${charDesc}` : ''}): Use the EXACT SAME warm, calm, friendly Malaysian conversational voice with identical pitch, tone, and speed across Video 1, 2, 3, and 4 (NEVER harsh/shouty, NEVER switch to a different speaker's voice between clips!). Match the exact speaker's gender shown in the reference image.`;
+
     const actorVoiceRule =
       body.actorType === 'cat'
         ? dialogue
-          ? `CRITICAL TALKING CAT LIP-SYNC: The cat shown in the reference image looks directly into the camera and SPEAKS this exact Bahasa Malaysia line directly from its own moving cat mouth with a lively, expressive talking-cat voice and synchronized jaw/lip motion: "${dialogue}". STRICTLY NO off-screen human narrator and NO background voiceover!`
-          : `The cat shown in the reference image looks directly into the camera and talks with expressive cat mouth lip-sync. STRICTLY NO off-screen narrator!`
+          ? `CRITICAL TALKING CAT LIP-SYNC: ${voiceConsistencyLock} The cat shown in the reference image looks directly into the camera and SPEAKS this exact Bahasa Malaysia line directly from its own moving cat mouth with synchronized jaw/lip motion: "${dialogue}". STRICTLY NO off-screen human narrator and NO background voiceover!`
+          : `${voiceConsistencyLock} The cat shown in the reference image looks directly into the camera and talks with expressive cat mouth lip-sync.`
         : dialogue
-          ? `CRITICAL ON-SCREEN CHARACTER LIP-SYNC & VOICE GENDER LOCK: Inspect the exact character shown in the reference image — if the character is MALE, generate a natural Malaysian MALE voice speaking from his moving mouth; if FEMALE, generate a natural Malaysian FEMALE voice speaking from her moving mouth (NEVER mismatch gender!). The character looks straight into the camera and SPEAKS this exact Bahasa Malaysia line aloud from their own mouth with accurate lip-sync: "${dialogue}". STRICTLY NO off-screen background narrator!`
-          : `The exact character in the reference image looks into the camera and speaks directly from their moving mouth with matching voice gender and natural lip-sync. STRICTLY NO off-screen narrator!`;
+          ? `CRITICAL ON-SCREEN CHARACTER LIP-SYNC: ${voiceConsistencyLock} The exact character shown in the reference image looks straight into the camera and SPEAKS this exact Bahasa Malaysia line aloud from their own moving mouth with natural lip-sync: "${dialogue}". STRICTLY NO off-screen background narrator!`
+          : `${voiceConsistencyLock} The exact character in the reference image looks into the camera and speaks directly from their moving mouth with natural lip-sync.`;
 
     const talkingDirective =
       body.panelNumber === 3
         ? dialogue
-          ? `CRITICAL APP PROMO VIDEO WITH VOICE: Smoothly animate and zoom into the real app promo frame shown in the reference image while a clear, friendly, energetic Malaysian voice speaks this exact Bahasa Malaysia promo line aloud: "${dialogue}". Keep the app screen, logo, and fzhab.online crisp, sharp, and readable.`
+          ? `CRITICAL APP PROMO VIDEO WITH VOICE: ${voiceConsistencyLock} Smoothly animate and zoom into the real app promo frame shown in the reference image while that same warm, friendly Malaysian voice speaks this exact Bahasa Malaysia promo line aloud: "${dialogue}". Keep the app screen, logo, and fzhab.online crisp, sharp, and readable.`
           : `Smooth commercial smartphone showcase with gentle cinematic zoom highlighting the real app interface cleanly.`
         : actorVoiceRule;
 

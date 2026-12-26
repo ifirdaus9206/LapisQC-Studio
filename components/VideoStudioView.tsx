@@ -268,29 +268,9 @@ export function VideoStudioView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {onBuildAllSyncMedia && (
-              <button
-                type="button"
-                disabled={buildingSyncAll || anyRendering || !allHaveKeyframes}
-                onClick={onBuildAllSyncMedia}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 text-xs font-bold text-white shadow hover:brightness-110 disabled:opacity-50 whitespace-nowrap"
-              >
-                {buildingSyncAll ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Sparkles className="h-3.5 w-3.5" />
-                )}
-                <span>
-                  {buildingSyncAll
-                    ? lang === 'bm'
-                      ? 'Menjana Video + Suara BM + Muzik...'
-                      : 'Building Video + Voice + Music...'
-                    : lang === 'bm'
-                      ? '⚡ Bina Semua Serentak (Video + Suara BM + Muzik)'
-                      : '⚡ Build All Sync (Video + Voice + Music)'}
-                </span>
-              </button>
-            )}
+            <span className="rounded-lg bg-emerald-500/15 px-2.5 py-1 text-[11px] font-bold text-emerald-300">
+              {renderedCount}/4 Klip Siap
+            </span>
           </div>
         </div>
 
@@ -301,47 +281,30 @@ export function VideoStudioView({
           </div>
         )}
 
-        {/* KOTAK SEGI EMPAT TEPAT MENDATAR (----) CIPTA VIDEO 1 -> VIDEO 4 + TERUSKAN SAMBUNG 1 VIDEO */}
+        {/* LANGKAH 1: 1 KOTAK SAHAJA — BINA VIDEO 1 -> 4 SATU PERSATU + EDIT / JANA BALIK 1 KLIP */}
         <div className="mx-4 mt-4 rounded-xl border border-indigo-500/40 bg-[#121723] p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
             <div>
               <p className="text-xs font-bold text-white">
-                🎬 Cipta Video 1 → Video 4 (Mendatar ----) · {renderedCount}/4 Siap
+                1️⃣ Langkah 1 · Bina Video 1 → 4 Satu Persatu ({renderedCount}/4 Siap)
               </p>
               <p className="text-[11px] text-slate-400">
-                Leret kiri ↔ kanan untuk edit atau ulang klip, kemudian tekan Teruskan untuk sambung jadi 1 video lengkap.
+                Tekan butang di bawah untuk bina 1 hingga 4. Jika satu klip tak sesuai, tekan Edit atau Jana Balik pada klip itu sahaja.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={!allHaveKeyframes || buildingSyncAll || anyRendering}
-                onClick={onBuildAllSyncMedia || onRenderAllVideos}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 text-xs font-bold text-white shadow hover:brightness-110 disabled:opacity-50 whitespace-nowrap"
-              >
-                {buildingSyncAll || anyRendering ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Sparkles className="h-3.5 w-3.5" />
-                )}
-                <span>Bina Video Keempat-empat Sekaligus</span>
-              </button>
-              <button
-                type="button"
-                disabled={renderedCount === 0}
-                onClick={() => {
-                  const el = document.getElementById('capcut-export-btn') as HTMLButtonElement | null;
-                  if (el) {
-                    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    el.click();
-                  }
-                }}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 text-xs font-bold text-slate-950 shadow hover:bg-emerald-400 disabled:opacity-40 whitespace-nowrap"
-              >
-                <Film className="h-3.5 w-3.5" />
-                <span>Teruskan · Sambung Jadi 1 Video</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              disabled={!allHaveKeyframes || anyRendering}
+              onClick={onRenderAllVideos}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-4 text-xs font-bold text-white shadow hover:brightness-110 disabled:opacity-50 whitespace-nowrap"
+            >
+              {anyRendering ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Play className="h-4 w-4" />
+              )}
+              <span>Bina Video 1 → 4 Satu Persatu</span>
+            </button>
           </div>
 
           <div className="mt-3 flex flex-nowrap gap-2.5 overflow-x-auto pb-1.5 snap-x">
@@ -428,9 +391,9 @@ export function VideoStudioView({
                       type="button"
                       disabled={!media?.dataBase64 || isRendering}
                       onClick={() => onRenderVideo(n)}
-                      className="inline-flex h-7 flex-1 items-center justify-center rounded bg-indigo-600 text-[11px] font-semibold text-white hover:bg-indigo-500 disabled:opacity-40"
+                      className="inline-flex h-7 flex-1 items-center justify-center rounded bg-indigo-600 px-1.5 text-[10px] font-semibold text-white hover:bg-indigo-500 disabled:opacity-40 whitespace-nowrap"
                     >
-                      {media?.videoUrl ? 'Ulang' : 'Jana'}
+                      {media?.videoUrl ? '🔄 Jana Balik' : 'Jana'}
                     </button>
                     <button
                       type="button"
@@ -456,6 +419,24 @@ export function VideoStudioView({
                 </div>
               );
             })}
+          </div>
+          {/* 1 BUTANG BESAR DI BAWAH: SAMBUNG KEEMPAT-EMPAT JADI 1 VIDEO */}
+          <div className="mt-3 flex justify-center border-t border-slate-800 pt-3">
+            <button
+              type="button"
+              disabled={renderedCount === 0}
+              onClick={() => {
+                const el = document.getElementById('capcut-export-btn') as HTMLButtonElement | null;
+                if (el) {
+                  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  el.click();
+                }
+              }}
+              className="inline-flex min-h-[44px] w-full max-w-[440px] items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 text-xs font-extrabold text-slate-950 shadow-lg hover:bg-emerald-400 disabled:opacity-40"
+            >
+              <Film className="h-4 w-4" />
+              <span>2️⃣ Langkah 2 · Sambung 4 Video Jadi 1 Video Lengkap</span>
+            </button>
           </div>
         </div>
 
