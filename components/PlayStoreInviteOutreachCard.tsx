@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -30,6 +30,15 @@ interface PlayStoreInviteOutreachCardProps {
 }
 
 const PACKAGE_ID_REGEX = /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/;
+
+function extractPackageIdFromInput(raw: string): string {
+  const s = raw.trim();
+  const testingMatch = s.match(/play\.google\.com\/apps\/testing\/([a-zA-Z0-9_.]+)/i);
+  if (testingMatch?.[1]) return testingMatch[1];
+  const detailsMatch = s.match(/[?&]id=([a-zA-Z0-9_.]+)/i);
+  if (detailsMatch?.[1]) return detailsMatch[1];
+  return s;
+}
 
 function suggestPackageId(appName: string, targetDomain: string): string {
   const cleanHost = targetDomain
@@ -62,14 +71,35 @@ export function PlayStoreInviteOutreachCard({
   lang,
   onUpdateProjectSettings,
 }: PlayStoreInviteOutreachCardProps) {
+  const storageKey = `lapisqc_playstore_links_${project.id}`;
   const [pkgDraft, setPkgDraft] = useState(project.androidPackageName ?? '');
   const [groupDraft, setGroupDraft] = useState(project.playTestGroupUrl ?? '');
   const [templateLang, setTemplateLang] = useState<LanguageMode>('both');
   const [senderName, setSenderName] = useState('');
   const [savingLinks, setSavingLinks] = useState(false);
+  const [autoSavedAt, setAutoSavedAt] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const normalizedPkg = pkgDraft.trim();
+  // Restore saved links when switching projects (Firestore + localStorage instant backup)
+  useEffect(() => {
+    let nextPkg = project.androidPackageName ?? '';
+    let nextGroup = project.playTestGroupUrl ?? '';
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { pkg?: string; group?: string };
+        if (!nextPkg && parsed.pkg) nextPkg = parsed.pkg;
+        if (!nextGroup && parsed.group) nextGroup = parsed.group;
+      }
+    } catch {
+      // ignore storage restrictions
+    }
+    setPkgDraft(nextPkg);
+    setGroupDraft(nextGroup);
+  }, [project.id, project.androidPackageName, project.playTestGroupUrl, storageKey]);
+
+  const normalizedPkg = extractPackageIdFromInput(pkgDraft);
   const isPkgValid = normalizedPkg.length > 0 && PACKAGE_ID_REGEX.test(normalizedPkg);
   const normalizedGroup = groupDraft.trim();
 
@@ -184,16 +214,41 @@ export function PlayStoreInviteOutreachCard({
     setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 2000);
   }
 
-  async function handleSaveLinks() {
+  async function persistLinksNow(nextPkgRaw: string, nextGroupRaw: string) {
+    const cleanPkg = clampStr(extractPackageIdFromInput(nextPkgRaw), FIELD_LIMITS.androidPackageName);
+    const cleanGroup = clampStr(nextGroupRaw.trim(), FIELD_LIMITS.playTestGroupUrl);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ pkg: cleanPkg, group: cleanGroup }));
+    } catch {
+      // ignore
+    }
     setSavingLinks(true);
     try {
-      await onUpdateProjectSettings({
-        androidPackageName: clampStr(pkgDraft, FIELD_LIMITS.androidPackageName),
-        playTestGroupUrl: clampStr(groupDraft, FIELD_LIMITS.playTestGroupUrl),
-      });
+      const patch: Partial<ProjectRecord> = {
+        androidPackageName: cleanPkg,
+        playTestGroupUrl: cleanGroup,
+      };
+      // Auto-start 14-day countdown from today as soon as a real link/package ID is entered
+      if ((cleanPkg || cleanGroup) && !project.playTestStartDate) {
+        patch.playTestStartDate = new Date().toISOString().slice(0, 10);
+      }
+      await onUpdateProjectSettings(patch);
+      setAutoSavedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
     } finally {
       setSavingLinks(false);
     }
+  }
+
+  function scheduleAutoSave(nextPkgRaw: string, nextGroupRaw: string) {
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      void persistLinksNow(nextPkgRaw, nextGroupRaw);
+    }, 800);
+  }
+
+  async function handleSaveLinks() {
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    await persistLinksNow(pkgDraft, groupDraft);
   }
 
   const hasUnsavedChanges =
@@ -215,19 +270,27 @@ export function PlayStoreInviteOutreachCard({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleSaveLinks}
-          disabled={savingLinks || !hasUnsavedChanges}
-          className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#2563EB] px-3 text-xs font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap"
-        >
-          {savingLinks ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Save className="h-3.5 w-3.5" />
+        <div className="flex items-center gap-2">
+          {autoSavedAt && !savingLinks && (
+            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+              <Check className="h-3 w-3" />
+              {lang === 'bm' ? `Auto-tersimpan (${autoSavedAt})` : `Auto-saved (${autoSavedAt})`}
+            </span>
           )}
-          {pick(UI_COPY.playstore.saveLinksBtn, lang)}
-        </button>
+          <button
+            type="button"
+            onClick={handleSaveLinks}
+            disabled={savingLinks}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#2563EB] px-3 text-xs font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap"
+          >
+            {savingLinks ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Save className="h-3.5 w-3.5" />
+            )}
+            {pick(UI_COPY.playstore.saveLinksBtn, lang)}
+          </button>
+        </div>
       </div>
 
       {/* Inputs: Android Package ID + Optional Google Group URL */}
@@ -254,8 +317,13 @@ export function PlayStoreInviteOutreachCard({
             type="text"
             maxLength={FIELD_LIMITS.androidPackageName}
             value={pkgDraft}
-            onChange={(e) => setPkgDraft(e.target.value)}
-            placeholder="com.syarikat.namaapp"
+            onChange={(e) => {
+              const val = extractPackageIdFromInput(e.target.value);
+              setPkgDraft(val);
+              scheduleAutoSave(val, groupDraft);
+            }}
+            onBlur={() => void persistLinksNow(pkgDraft, groupDraft)}
+            placeholder="com.bersamafz.app atau tampal pautan Google Play"
             className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 font-mono text-xs text-slate-900 outline-none focus:border-[#2563EB] dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
           />
           {normalizedPkg && !isPkgValid && (
@@ -276,7 +344,12 @@ export function PlayStoreInviteOutreachCard({
             type="url"
             maxLength={FIELD_LIMITS.playTestGroupUrl}
             value={groupDraft}
-            onChange={(e) => setGroupDraft(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              setGroupDraft(val);
+              scheduleAutoSave(pkgDraft, val);
+            }}
+            onBlur={() => void persistLinksNow(pkgDraft, groupDraft)}
             placeholder="https://groups.google.com/g/your-app-testers"
             className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 font-mono text-xs text-slate-900 outline-none focus:border-[#2563EB] dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
           />
