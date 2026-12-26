@@ -615,12 +615,12 @@ export function VideoStudioView({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {VIDEO_DURATION_PRESETS.map((preset) => (
+              {VIDEO_DURATION_PRESETS.map((sec) => (
                 <button
-                  key={preset.seconds}
+                  key={sec}
                   type="button"
                   onClick={() => {
-                    const sched = computePanelSchedule(preset.seconds);
+                    const sched = computePanelSchedule(sec);
                     setClipDurations([
                       sched[0].durationSeconds,
                       sched[1].durationSeconds,
@@ -629,12 +629,12 @@ export function VideoStudioView({
                     ]);
                   }}
                   className={`rounded-lg border px-2.5 py-1 font-mono text-xs ${
-                    liveTotalSeconds === preset.seconds
+                    liveTotalSeconds === sec
                       ? 'border-[#2563EB] bg-blue-50 text-[#2563EB]'
                       : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'
                   }`}
                 >
-                  {preset.seconds}s
+                  {sec}s
                 </button>
               ))}
 
