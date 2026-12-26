@@ -1538,13 +1538,17 @@ export function WorkspaceShell() {
       // Babak 3 (App Promo & Trust Proof): Render PIXEL-EXACT video directly from REAL app screenshots
       // so AI video generation NEVER distorts/hallucinates the app UI (and costs RM0 API credit!).
       if (panelNumber === 3) {
-        const realShots = screenshots.map((s) => s.dataUrl).filter(Boolean);
+        const realShots = screenshots
+          .map((s) => s.previewUrl || (s.dataBase64 ? `data:${s.mimeType || 'image/png'};base64,${s.dataBase64}` : ''))
+          .filter(Boolean);
         const fallbackShot = media?.dataUrl ? [media.dataUrl] : [];
         const shotList = realShots.length > 0 ? realShots : fallbackShot;
         if (shotList.length > 0) {
           blob = await renderRealScreenshotPromoVideo({
             screenshotDataUrls: shotList,
-            logoDataUrl: brandLogo?.dataUrl ?? null,
+            logoDataUrl:
+              brandLogo?.previewUrl ||
+              (brandLogo?.dataBase64 ? `data:${brandLogo.mimeType || 'image/png'};base64,${brandLogo.dataBase64}` : null),
             appName: activeProject.appName || 'Bersama FZ App',
             targetDomain: activeProject.targetDomain || activeProject.targetUrl || 'fzhab.online',
             aspectRatio: activeProject.aspectRatio,
