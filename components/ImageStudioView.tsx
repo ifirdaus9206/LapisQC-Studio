@@ -75,6 +75,10 @@ interface ImageStudioViewProps {
   lang: UiLang;
   actorType?: 'human' | 'cat' | 'cartoon3d';
   onChangeActorType?: (next: 'human' | 'cat' | 'cartoon3d') => void;
+  appBriefNote?: string;
+  analyzingBrief?: boolean;
+  onChangeAppBriefNote?: (note: string) => void;
+  onAnalyzeAndLockAppBrief?: () => Promise<void>;
   onGoToQc: () => void;
   onUpdateProject: (patch: Partial<ProjectRecord>) => Promise<void>;
   onFindIdeas: (category: string, customTopic: string) => Promise<void>;
@@ -111,6 +115,10 @@ export function ImageStudioView({
   lang,
   actorType = 'human',
   onChangeActorType,
+  appBriefNote = '',
+  analyzingBrief = false,
+  onChangeAppBriefNote,
+  onAnalyzeAndLockAppBrief,
   onGoToQc,
   onUpdateProject,
   onFindIdeas,
@@ -233,9 +241,47 @@ export function ImageStudioView({
         </div>
       )}
 
-      {/* LANGKAH 1: PILIH WATAK + GAYA + CARI IDEA (AUTO-MASUK LANGKAH 2) */}
+      {/* LANGKAH 1: NOTA KUNCI LINK + PILIH WATAK + GAYA + CARI IDEA (AUTO-MASUK LANGKAH 2) */}
       {step === 1 && (
         <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+          {/* 1.0 Nota Kunci Profil App (Kekal Ikut Link — Jangan Padam!) */}
+          {onChangeAppBriefNote && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-3.5 dark:border-amber-900/50 dark:bg-amber-950/20">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold text-amber-900 dark:text-amber-200">
+                    🔒 Nota Kunci Profil App (Kekal Ikut Link · Tidak Lari Tema)
+                  </p>
+                  <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80">
+                    Link dikunci: <span className="font-mono font-semibold">{project.targetDomain || project.targetUrl || 'Belum diisi'}</span> — nota ini kekal selagi link ada dan memandu semua idea, imej &amp; video.
+                  </p>
+                </div>
+                {onAnalyzeAndLockAppBrief && (
+                  <button
+                    type="button"
+                    disabled={analyzingBrief || !project.targetUrl}
+                    onClick={() => void onAnalyzeAndLockAppBrief()}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-amber-600 px-3 text-[11px] font-bold text-white hover:bg-amber-700 disabled:opacity-50 whitespace-nowrap"
+                  >
+                    {analyzingBrief ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Search className="h-3.5 w-3.5" />
+                    )}
+                    <span>{analyzingBrief ? 'Menganalisis Link...' : '🔍 Auto-Analisis Link & Kunci Nota'}</span>
+                  </button>
+                )}
+              </div>
+              <textarea
+                rows={3}
+                value={appBriefNote}
+                onChange={(e) => onChangeAppBriefNote(e.target.value)}
+                placeholder="Tekan 'Auto-Analisis Link & Kunci Nota' di atas (atau tulis sendiri): App ini untuk apa, masalah apa yang diselesaikan, cara kerja & ciri utama..."
+                className="mt-2.5 w-full rounded-lg border border-amber-300/80 bg-white p-2.5 text-xs leading-relaxed text-slate-800 outline-none focus:border-amber-500 dark:border-amber-800 dark:bg-slate-950 dark:text-slate-100"
+              />
+            </div>
+          )}
+
           {/* 1A. Watak Utama */}
           {onChangeActorType && (
             <div>

@@ -263,7 +263,8 @@ Pulangkan HANYA JSON sah tanpa markdown:
   "appName": "Nama ringkas & kemas aplikasi (maks 40 aksara)",
   "brandTagline": "Tagline Bahasa Malaysia pendek yang paling menarik perhatian (maks 90 aksara)",
   "selectedStyle": "Pilih SATU terbaik daripada: cinematic | stylized3d | photorealistic | comic",
-  "howToTryPanel3Bm": "Arahan jelas 2 ayat Bahasa Malaysia untuk Video Panel 3 (Imej 3) tentang cara paling menarik & mudah untuk penonton mencuba aplikasi ini di ${hostname} secara percuma."
+  "howToTryPanel3Bm": "Arahan jelas 2 ayat Bahasa Malaysia untuk Video Panel 3 (Imej 3) tentang cara paling menarik & mudah untuk penonton mencuba aplikasi ini di ${hostname} secara percuma.",
+  "appBriefNoteBm": "Nota ringkas & padat (3-4 baris Bahasa Malaysia): (1) App ini sebenarnya app apa, (2) Masalah harian apa yang diselesaikan, (3) Ciri utama & cara kerja app, (4) Domain rasmi ${hostname}. Nota ini akan dikunci untuk memastikan semua idea cerita, prompt imej & video tidak lari tema."
 }`;
 
       const res = await ai.models.generateContent({
@@ -288,6 +289,11 @@ Pulangkan HANYA JSON sah tanpa markdown:
       }
       if (parsed.howToTryPanel3Bm) {
         aiAutofill.howToTryPanel3Bm = String(parsed.howToTryPanel3Bm).slice(0, 500);
+      }
+      if ((parsed as Record<string, unknown>).appBriefNoteBm) {
+        (aiAutofill as Record<string, unknown>).appBriefNoteBm = String(
+          (parsed as Record<string, unknown>).appBriefNoteBm
+        ).slice(0, 900);
       }
     } catch {
       // guna fallback bersih

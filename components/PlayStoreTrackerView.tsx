@@ -50,6 +50,7 @@ interface PlayStoreTrackerViewProps {
   onBulkSyncRoster: (testerNames: string[]) => Promise<void>;
   onReportBugToQc: (title: string, detail: string) => Promise<void>;
   onRunPlayStoreAudit?: () => Promise<void>;
+  onMarkPlayStoreQcFixed?: (itemId: string, note: string) => Promise<void>;
   onAddFeedback: (
     entry: Omit<TesterFeedbackRecord, 'id' | 'ownerId' | 'projectId' | 'createdAt' | 'updatedAt'>
   ) => Promise<void>;
@@ -96,6 +97,7 @@ export function PlayStoreTrackerView({
   onBulkSyncRoster,
   onReportBugToQc,
   onRunPlayStoreAudit,
+  onMarkPlayStoreQcFixed,
   onAddFeedback,
   onToggleFeedbackResolved,
   onDeleteFeedback,
@@ -112,6 +114,101 @@ export function PlayStoreTrackerView({
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [exportedCsvName, setExportedCsvName] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  // Auto-Baiki GitHub terus di dalam Tab 2 Google Play Store
+  const [playFixLoadingId, setPlayFixLoadingId] = useState<string | null>(null);
+  const [playFixPreviews, setPlayFixPreviews] = useState<
+    Record<
+      string,
+      { filePath: string; fileSha: string; summaryBm: string; commitMessage: string; findExact: string; replaceWith: string }
+    >
+  >({});
+  const [playFixCommittingId, setPlayFixCommittingId] = useState<string | null>(null);
+  const [playFixErrors, setPlayFixErrors] = useState<Record<string, string>>({});
+
+  function guessPlayRepo(): string {
+    const s = `${project.targetDomain || ''} ${project.targetUrl || ''}`.toLowerCase();
+    if (s.includes('morningglow')) return 'ifirdaus9206/morning-glow-ai';
+    if (s.includes('studio.fzhab')) return 'ifirdaus9206/LapisQC-Studio';
+    if (s.includes('admin.fzhab')) return 'ifirdaus9206/perojek-AI-agent-';
+    if (s.includes('fzhab.online')) return 'ifirdaus9206/FZHub';
+    return 'ifirdaus9206/morning-glow-ai';
+  }
+
+  async function handlePlayStoreFixPreview(item: QcItemRecord) {
+    setPlayFixLoadingId(item.id);
+    setPlayFixErrors((prev) => {
+      const next = { ...prev };
+      delete next[item.id];
+      return next;
+    });
+    try {
+      const res = await fetch('/api/audit/auto-fix-github', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'preview',
+          repo: guessPlayRepo(),
+          branch: 'main',
+          filePath: 'app/privacy/page.tsx',
+          issueTitle: item.titleBm || item.titleEn,
+          fixInstructions: `${item.findingBm}\nLangkah: ${item.fixStepsBm}`,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal menyemak fail GitHub.');
+      setPlayFixPreviews((prev) => ({ ...prev, [item.id]: data }));
+    } catch (err) {
+      setPlayFixErrors((prev) => ({
+        ...prev,
+        [item.id]: err instanceof Error ? err.message : 'Gagal menyemak fail GitHub.',
+      }));
+    } finally {
+      setPlayFixLoadingId(null);
+    }
+  }
+
+  async function handlePlayStoreFixCommit(item: QcItemRecord) {
+    const patch = playFixPreviews[item.id];
+    if (!patch) return;
+    setPlayFixCommittingId(item.id);
+    try {
+      const res = await fetch('/api/audit/auto-fix-github', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'commit',
+          repo: guessPlayRepo(),
+          branch: 'main',
+          filePath: patch.filePath,
+          fileSha: patch.fileSha,
+          findExact: patch.findExact,
+          replaceWith: patch.replaceWith,
+          commitMessage: patch.commitMessage,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal menghantar pembetulan ke GitHub.');
+      setPlayFixPreviews((prev) => {
+        const next = { ...prev };
+        delete next[item.id];
+        return next;
+      });
+      if (onMarkPlayStoreQcFixed) {
+        await onMarkPlayStoreQcFixed(
+          item.id,
+          `[Auto-Baiki PlayStore ${data.commitSha} · ${patch.filePath}] ${patch.summaryBm}`
+        );
+      }
+    } catch (err) {
+      setPlayFixErrors((prev) => ({
+        ...prev,
+        [item.id]: err instanceof Error ? err.message : 'Gagal menghantar komit ke GitHub.',
+      }));
+    } finally {
+      setPlayFixCommittingId(null);
+    }
+  }
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -1351,9 +1448,79 @@ export function PlayStoreTrackerView({
                     {lang === 'bm' ? item.findingBm : item.findingEn}
                   </p>
                   <p className="mt-1.5 text-[11px] font-medium text-indigo-700 dark:text-indigo-300">
-                    {lang === 'bm' ? 'Langkah: ' : 'Fix: '}
+                    {lang === 'bm' ? 'Cara Betulkan: ' : 'How to Fix: '}
                     {lang === 'bm' ? item.fixStepsBm : item.fixStepsEn}
                   </p>
+
+                  {/* Butang Auto-Baiki Terus Ke GitHub + Tanda Selesai terus dalam Tab 2 Google Play */}
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={playFixLoadingId === item.id || playFixCommittingId === item.id}
+                      onClick={() => void handlePlayStoreFixPreview(item)}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#4F46E5] px-3 text-[11px] font-bold text-white hover:bg-indigo-700 disabled:opacity-50"
+                    >
+                      {playFixLoadingId === item.id ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Search className="h-3.5 w-3.5" />
+                      )}
+                      <span>
+                        {playFixLoadingId === item.id
+                          ? 'Menyemak GitHub...'
+                          : '⚡ Peringkat 1: Semak & Sedia Pembetulan'}
+                      </span>
+                    </button>
+
+                    {onMarkPlayStoreQcFixed && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void onMarkPlayStoreQcFixed(item.id, 'Disahkan selesai secara manual di Tab 2 Google Play.')
+                        }
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        <span>Tanda Selesai</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {playFixErrors[item.id] && (
+                    <p className="mt-2 text-[11px] font-medium text-red-600 dark:text-red-400">
+                      ⚠️ {playFixErrors[item.id]}
+                    </p>
+                  )}
+
+                  {playFixPreviews[item.id] && (
+                    <div className="mt-2.5 space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/50 p-3 dark:border-emerald-900/50 dark:bg-emerald-950/20">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-mono text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+                          ✅ Fail: {playFixPreviews[item.id].filePath}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={playFixCommittingId === item.id}
+                          onClick={() => void handlePlayStoreFixCommit(item)}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-[11px] font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                        >
+                          {playFixCommittingId === item.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Save className="h-3.5 w-3.5" />
+                          )}
+                          <span>
+                            {playFixCommittingId === item.id
+                              ? 'Menghantar...'
+                              : '🚀 Hantar Pembetulan Ke GitHub'}
+                          </span>
+                        </button>
+                      </div>
+                      <p className="text-[11px] text-slate-700 dark:text-slate-300">
+                        {playFixPreviews[item.id].summaryBm}
+                      </p>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

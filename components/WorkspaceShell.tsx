@@ -181,6 +181,52 @@ export function WorkspaceShell() {
   const [regeneratingScene, setRegeneratingScene] = useState<number | null>(null);
   const [characterBible, setCharacterBible] = useState('');
   const [actorType, setActorType] = useState<'human' | 'cat' | 'cartoon3d'>('human');
+  const [appBriefNote, setAppBriefNote] = useState('');
+  const [analyzingBrief, setAnalyzingBrief] = useState(false);
+
+  // Muat semula Nota Kunci Profil App yang kekal mengikut projek/link (TIDAK dipadam bila bina video baharu)
+  useEffect(() => {
+    if (!activeProjectId) return;
+    try {
+      const savedBrief = localStorage.getItem(`lapisqc_app_brief_${activeProjectId}`) || '';
+      setAppBriefNote(savedBrief);
+    } catch {
+      setAppBriefNote('');
+    }
+  }, [activeProjectId]);
+
+  function handleChangeAppBriefNote(note: string) {
+    setAppBriefNote(note);
+    if (!activeProjectId) return;
+    try {
+      localStorage.setItem(`lapisqc_app_brief_${activeProjectId}`, note);
+    } catch {
+      // ignore
+    }
+  }
+
+  async function handleAnalyzeAndLockAppBrief() {
+    if (!activeProject?.targetUrl) return;
+    setAnalyzingBrief(true);
+    try {
+      const res = await fetch('/api/brand/auto-fetch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: activeProject.targetUrl }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal menganalisis pautan app.');
+      const builtNote =
+        (typeof data.appBriefNoteBm === 'string' && data.appBriefNoteBm.trim()) ||
+        `App: ${data.appName || activeProject.appName} (${data.targetDomain || activeProject.targetDomain}). ${data.brandTagline || ''}. ${data.howToTryPanel3Bm || ''}`.trim();
+      handleChangeAppBriefNote(builtNote);
+      showToast('🔒 Nota Kunci Profil App berjaya dianalisis & dikunci kekal pada link!');
+    } catch (err) {
+      setStudioError(err instanceof Error ? err.message : 'Gagal menganalisis pautan app.');
+    } finally {
+      setAnalyzingBrief(false);
+    }
+  }
   const [playDaysLiveSynced, setPlayDaysLiveSynced] = useState(false);
   const [generatingPanels, setGeneratingPanels] = useState<Record<number, boolean>>({});
   const [renderingPanels, setRenderingPanels] = useState<Record<number, boolean>>({});
@@ -1009,6 +1055,7 @@ export function WorkspaceShell() {
           actorType,
           appName: activeProject?.appName || '',
           targetDomain: activeProject?.targetDomain || activeProject?.targetUrl || '',
+          appBriefNote,
         }),
       });
       const data = await res.json();
@@ -1109,6 +1156,7 @@ export function WorkspaceShell() {
             brandTagline: activeProject.brandTagline || '',
             selectedStyle: activeProject.selectedStyle,
             actorType,
+            appBriefNote,
             aspectRatio: activeProject.aspectRatio,
             socialPlatform: activeProject.socialPlatform || 'tiktok',
             targetVideoDurationSeconds: activeProject.targetVideoDurationSeconds ?? 36,
@@ -1189,6 +1237,7 @@ export function WorkspaceShell() {
           brandTagline: activeProject.brandTagline || '',
           selectedStyle: activeProject.selectedStyle,
           actorType,
+          appBriefNote,
           aspectRatio: activeProject.aspectRatio,
           socialPlatform: activeProject.socialPlatform || 'tiktok',
           targetVideoDurationSeconds: activeProject.targetVideoDurationSeconds ?? 36,
@@ -2372,6 +2421,9 @@ export function WorkspaceShell() {
                         onBulkSyncRoster={handleBulkSyncPlayTestDays}
                         onReportBugToQc={handleReportBugToQc}
                         onRunPlayStoreAudit={() => handleRunAudit('playstore')}
+                        onMarkPlayStoreQcFixed={(itemId, note) =>
+                          handleUpdateQcItem(itemId, { status: 'fixed', fixNote: note })
+                        }
                         onAddFeedback={handleAddTesterFeedback}
                         onToggleFeedbackResolved={handleToggleFeedbackResolved}
                         onDeleteFeedback={handleDeleteTesterFeedback}
@@ -2396,6 +2448,10 @@ export function WorkspaceShell() {
                         lang={lang}
                         actorType={actorType}
                         onChangeActorType={setActorType}
+                        appBriefNote={appBriefNote}
+                        analyzingBrief={analyzingBrief}
+                        onChangeAppBriefNote={handleChangeAppBriefNote}
+                        onAnalyzeAndLockAppBrief={handleAnalyzeAndLockAppBrief}
                         onGoToQc={() => setActiveTab('audit')}
                         onUpdateProject={persistProjectPatch}
                         onFindIdeas={handleFindIdeas}

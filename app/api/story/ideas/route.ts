@@ -9,6 +9,7 @@ const requestSchema = z.object({
   actorType: z.enum(['human', 'cat', 'cartoon3d']).optional().default('human'),
   appName: z.string().max(120).optional().default(''),
   targetDomain: z.string().max(200).optional().default(''),
+  appBriefNote: z.string().max(1200).optional().default(''),
 });
 
 interface RawIdea {
@@ -40,19 +41,23 @@ export async function POST(req: NextRequest) {
     const cleanApp = body.appName.trim() || 'aplikasi pintar kami';
     const cleanDomain =
       body.targetDomain.trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '') || 'fzhab.online';
+    const briefBlock = body.appBriefNote.trim()
+      ? `\nLOCKED APP BRIEF NOTE (MANDATORY THEME — DO NOT DRIFT AWAY FROM THIS!):\n${body.appBriefNote.trim()}\n`
+      : '';
 
     const interaction = await ai.interactions.create({
       model: 'gemini-3.5-flash-lite',
       input: `You are a viral TikTok story researcher for Malaysia/Southeast Asia & global audiences aged 12 to 50.
 Category: "${body.category}"
 User custom topic hint (optional): "${body.customTopic || 'None'}"
-App to promote in Scene 3 & Scene 4 CTA: "${cleanApp}" (Domain: "${cleanDomain}")
+App to promote in Scene 3 & Scene 4 CTA: "${cleanApp}" (Domain: "${cleanDomain}")${briefBlock}
 ${actorDirective}
 
-Find/propose 3 COMPLETELY ORIGINAL, high-retention 36-second TikTok UGC storytime concepts:
-- Scene 1 (Hook) & Scene 2 (Cliffhanger): Pure engaging story by the main speaker (DO NOT mention the app yet).
-- Scene 3 (App Promo & Trust Proof): Smooth mid-roll transition introducing "${cleanApp}" with real app screen proof and inviting viewers to try it free at "${cleanDomain}".
-- Scene 4 (Ending Payoff + Strong Domain CTA): Resolve the exact cliffhanger from Scene 2 by the SAME speaker AND pull viewers directly to visit "${cleanDomain}"!
+STRICT APP-THEME ALIGNMENT RULE (CRITICAL):
+- Every story MUST revolve around the REAL everyday problem that "${cleanApp}" solves (as described in the LOCKED APP BRIEF NOTE above)! NEVER invent unrelated random stories (e.g. random office horror, stolen cash, or unrelated animals) that have nothing to do with "${cleanApp}"!
+- Scene 1 (Hook) & Scene 2 (Cliffhanger): Relatable real-life struggle/chaos that "${cleanApp}" directly solves (DO NOT name the app yet in Scene 1 & 2, so it feels like an organic viral storytime).
+- Scene 3 (App Promo & Trust Proof): Smooth mid-roll reveal showing "${cleanApp}" solving THAT EXACT PROBLEM with real app screen proof at "${cleanDomain}".
+- Scene 4 (Ending Payoff + Strong Domain CTA): Resolve the exact situation from Scene 2 by the SAME speaker now happy/relieved AND pull viewers directly to visit "${cleanDomain}"!
 
 CONTINUITY RULE (CRITICAL):
 - Scene 1, Scene 2, and Scene 4 MUST be ONE continuous story with the EXACT SAME character, SAME location, and SAME storyline — NEVER switch to a different story or character!
