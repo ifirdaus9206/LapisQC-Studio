@@ -151,7 +151,9 @@ export function ImageStudioView({
           {pick(UI_COPY.studio.lockedTitle, lang)}
         </h2>
         <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-          {pick(UI_COPY.studio.lockedDesc, lang)}
+          {lang === 'bm'
+            ? 'Sila sahkan Pintu 1 di Tab 1 (Audit QC) terlebih dahulu untuk membuka Studio 4 Imej.'
+            : 'Please approve Gate 1 in Tab 1 (Audit QC) first to unlock the 4-Image Studio.'}
         </p>
         <button
           type="button"
