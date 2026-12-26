@@ -40,6 +40,7 @@ const requestSchema = z.object({
   socialPlatform: z.string().max(60).optional().default('tiktok'),
   targetVideoDurationSeconds: z.number().int().min(8).max(300).optional().default(36),
   selectedIdea: z.string().min(1).max(1200),
+  actorType: z.enum(['human', 'cat', 'cartoon3d']).optional().default('human'),
   qcPassedCount: z.number().int().min(0).max(500).optional().default(0),
   qcTotalCount: z.number().int().min(0).max(500).optional().default(0),
   howToHint: z.string().max(800).optional().default(''),
@@ -175,12 +176,23 @@ export async function POST(req: NextRequest) {
               .join('\n')
           : 'None yet (this is the opening scene).';
 
+      const maxWordsForClip = Math.min(16, Math.max(10, Math.round(slot.durationSeconds * 1.75)));
+      const actorLockRule =
+        body.actorType === 'cat'
+          ? 'ACTOR LOCK: Expressive talking cat (same exact fur pattern, eyes, and setting across Scenes 1, 2, and 4) speaking directly to camera with lip-sync.'
+          : body.actorType === 'cartoon3d'
+            ? 'ACTOR LOCK: Expressive 3D animated character (same exact character design, outfit, and setting across Scenes 1, 2, and 4) speaking directly to camera with lip-sync.'
+            : 'ACTOR LOCK: Real relatable Malaysian HUMAN speaker (same exact person, face, outfit, and room/location across Scenes 1, 2, and 4) speaking directly to camera in TikTok UGC storytime style. STRICTLY ZERO CATS AND ZERO ANIMALS!';
+
       const interaction = await ai.interactions.create({
         model: 'gemini-3.5-flash-lite',
-        input: `You are writing Scene ${n} of a 4-scene (${totalSec}s total) viral ${platformName} image-to-video campaign for ages 12–50.
+        input: `You are writing Scene ${n} of a 4-scene (${totalSec}s total) viral ${platformName} UGC storytime video campaign for ages 12–50 (rendered by gemini-omni-1.2-flash).
 
 TARGET PLATFORM: ${platformName} (${body.aspectRatio})
 SCENE DURATION: ${slot.durationSeconds} seconds (${slot.timeRange} of ${totalSec}s total)
+STRICT SPOKEN WORD BUDGET: MAXIMUM ${maxWordsForClip} WORDS for voiceoverBm and voiceoverEn! Every sentence MUST end completely within ${slot.durationSeconds} seconds so the AI video NEVER cuts off mid-sentence!
+${actorLockRule}
+STRICT 1-STORY CONTINUITY LOCK: Scenes 1, 2, and 4 MUST be ONE SINGLE UNBROKEN STORY by the EXACT SAME speaker in the EXACT SAME location — Scene 2 continues directly from Scene 1, and Scene 4 resolves the exact cliffhanger of Scene 2 (NEVER switch to a different story or character!).
 
 VIRAL STORY IDEA (used in Scenes 1, 2, 4):
 ${body.selectedIdea}

@@ -75,6 +75,8 @@ interface ImageStudioViewProps {
   renderingPanels: Record<number, boolean>;
   studioError: string | null;
   lang: UiLang;
+  actorType?: 'human' | 'cat' | 'cartoon3d';
+  onChangeActorType?: (next: 'human' | 'cat' | 'cartoon3d') => void;
   onGoToQc: () => void;
   onUpdateProject: (patch: Partial<ProjectRecord>) => Promise<void>;
   onFindIdeas: (category: string, customTopic: string) => Promise<void>;
@@ -113,6 +115,8 @@ export function ImageStudioView({
   renderingPanels,
   studioError,
   lang,
+  actorType = 'human',
+  onChangeActorType,
   onGoToQc,
   onUpdateProject,
   onFindIdeas,
@@ -386,6 +390,72 @@ export function ImageStudioView({
         id="studio-step-1"
         className="scroll-mt-32 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
       >
+        {/* Pilihan Watak Utama (Kunci 100% dari Babak 1 -> 2 -> 4, elak watak tertukar!) */}
+        {onChangeActorType && (
+          <div className="mb-5 rounded-xl border border-indigo-200/80 bg-indigo-50/40 p-3.5 dark:border-indigo-900/60 dark:bg-indigo-950/25">
+            <p className="text-xs font-semibold text-indigo-900 dark:text-indigo-200">
+              {lang === 'bm'
+                ? '🎭 Pilih Watak Utama Bercakap (Dikunci Sama Dari Babak 1 → 2 → 4)'
+                : '🎭 Choose Main Speaking Character (Locked Across Scenes 1 → 2 → 4)'}
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-400">
+              {lang === 'bm'
+                ? 'Pilih Orang jika mahu 0% kucing; semua idea cerita, skrip & video akan auto-ikut watak pilihan anda.'
+                : 'Pick Human for 0% cats; all story ideas, scripts & videos automatically follow your chosen speaker.'}
+            </p>
+            <div className="mt-2.5 grid gap-2 sm:grid-cols-3">
+              {(
+                [
+                  {
+                    id: 'human',
+                    labelBm: '🧑 Orang Bercakap (UGC)',
+                    labelEn: '🧑 Human Speaker (UGC)',
+                    descBm: 'Orang Malaysia cerita ke kamera · 0% kucing',
+                    descEn: 'Real human storytime · 0% cats',
+                  },
+                  {
+                    id: 'cat',
+                    labelBm: '🐱 Kucing Bercakap',
+                    labelEn: '🐱 Talking Cat',
+                    descBm: 'Kucing pelbagai warna & lokasi',
+                    descEn: 'Expressive cat · varied colors & places',
+                  },
+                  {
+                    id: 'cartoon3d',
+                    labelBm: '🎨 Watak Kartun / 3D',
+                    labelEn: '🎨 3D / Cartoon Character',
+                    descBm: '1 watak animasi 3D konsisten',
+                    descEn: '1 consistent 3D animated character',
+                  },
+                ] as const
+              ).map((opt) => {
+                const active = actorType === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => onChangeActorType(opt.id)}
+                    className={`rounded-xl border px-3 py-2.5 text-left transition-all ${
+                      active
+                        ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm'
+                        : 'border-slate-200 bg-white text-slate-800 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100'
+                    }`}
+                  >
+                    <p className="text-xs font-bold">{lang === 'bm' ? opt.labelBm : opt.labelEn}</p>
+                    <p
+                      className={`mt-0.5 text-[10px] ${
+                        active ? 'text-indigo-100' : 'text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      {lang === 'bm' ? opt.descBm : opt.descEn}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <span className="inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-bold text-[#2563EB] dark:bg-blue-950/60 dark:text-blue-400">

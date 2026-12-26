@@ -175,6 +175,7 @@ export function WorkspaceShell() {
   const [activeBuildingScene, setActiveBuildingScene] = useState<number | null>(null);
   const [regeneratingScene, setRegeneratingScene] = useState<number | null>(null);
   const [characterBible, setCharacterBible] = useState('');
+  const [actorType, setActorType] = useState<'human' | 'cat' | 'cartoon3d'>('human');
   const [playDaysLiveSynced, setPlayDaysLiveSynced] = useState(false);
   const [generatingPanels, setGeneratingPanels] = useState<Record<number, boolean>>({});
   const [renderingPanels, setRenderingPanels] = useState<Record<number, boolean>>({});
@@ -981,7 +982,7 @@ export function WorkspaceShell() {
       const res = await fetch('/api/story/ideas', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ category, customTopic }),
+        body: JSON.stringify({ category, customTopic, actorType }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to find ideas.');
@@ -1080,6 +1081,7 @@ export function WorkspaceShell() {
             targetDomain: activeProject.targetDomain || '',
             brandTagline: activeProject.brandTagline || '',
             selectedStyle: activeProject.selectedStyle,
+            actorType,
             aspectRatio: activeProject.aspectRatio,
             socialPlatform: activeProject.socialPlatform || 'tiktok',
             targetVideoDurationSeconds: activeProject.targetVideoDurationSeconds ?? 36,
@@ -1159,6 +1161,7 @@ export function WorkspaceShell() {
           targetDomain: activeProject.targetDomain || '',
           brandTagline: activeProject.brandTagline || '',
           selectedStyle: activeProject.selectedStyle,
+          actorType,
           aspectRatio: activeProject.aspectRatio,
           socialPlatform: activeProject.socialPlatform || 'tiktok',
           targetVideoDurationSeconds: activeProject.targetVideoDurationSeconds ?? 36,
@@ -2294,6 +2297,8 @@ export function WorkspaceShell() {
                         renderingPanels={renderingPanels}
                         studioError={studioError || videoError}
                         lang={lang}
+                        actorType={actorType}
+                        onChangeActorType={setActorType}
                         onGoToQc={() => setActiveTab('audit')}
                         onUpdateProject={persistProjectPatch}
                         onFindIdeas={handleFindIdeas}
