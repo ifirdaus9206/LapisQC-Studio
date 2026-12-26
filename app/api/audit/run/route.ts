@@ -480,12 +480,8 @@ IMPORTANT: Return ONLY valid JSON matching this exact structure:
     });
 
     const interaction = await ai.interactions.create({
-      model: body.layerFilter === 'perf_security' ? 'gemini-4-neon' : 'gemini-helium',
+      model: 'gemini-3.5-flash-lite',
       input: inputBlocks,
-      tools: [{ type: 'url_context' }, { type: 'google_search' }],
-      generation_config: {
-        thinking_level: body.layerFilter === 'perf_security' ? 'medium' : 'low',
-      },
       store: false,
     });
 

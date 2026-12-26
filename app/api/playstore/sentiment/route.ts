@@ -76,11 +76,10 @@ Score sentiment accurately from 0 (very negative / blocker bug) to 100 (very pos
 Return concise bilingual Bahasa Malaysia and English summary + concrete developer action item.`;
 
       const interaction = await ai.interactions.create({
-        model: 'gemini-helium',
+        model: 'gemini-3.5-flash-lite',
         input: prompt,
         system_instruction:
           'You are a bilingual (Bahasa Malaysia & English) Google Play Store QA & user sentiment analyst. Return strict valid JSON matching the schema.',
-        generation_config: { thinking_level: 'low' },
         store: false,
         response_format: {
           type: 'text',
@@ -163,11 +162,10 @@ ${summaryLines}
 Produce a bilingual (Bahasa Malaysia & English) sentiment executive digest AND a ready-to-paste paragraph answering Google Play Console's Production Access questionnaire ("What feedback did you receive from testers and what changes did you make?").`;
 
     const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
+      model: 'gemini-3.5-flash-lite',
       input: batchPrompt,
       system_instruction:
         'You are a Google Play Store release readiness analyst fluent in Bahasa Malaysia and English. Return strict valid JSON matching the schema.',
-      generation_config: { thinking_level: 'low' },
       store: false,
       response_format: {
         type: 'text',

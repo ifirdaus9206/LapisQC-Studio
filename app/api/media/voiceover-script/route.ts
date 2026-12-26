@@ -67,11 +67,10 @@ CRITICAL RULES:
 6. Recommend one voice from ['Kore', 'Puck', 'Zephyr', 'Charon', 'Fenrir'] for BM and EN.`;
 
     const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
+      model: 'gemini-3.5-flash-lite',
       input: prompt,
       system_instruction:
         'You are an award-winning bilingual (Bahasa Malaysia & English) short-form social video audio director, voiceover scriptwriter, and music supervisor. Output strictly valid JSON matching the schema.',
-      generation_config: { thinking_level: 'low' },
       store: false,
       response_format: {
         type: 'text',

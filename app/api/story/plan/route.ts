@@ -176,7 +176,7 @@ export async function POST(req: NextRequest) {
           : 'None yet (this is the opening scene).';
 
       const interaction = await ai.interactions.create({
-        model: 'gemini-helium',
+        model: 'gemini-3.5-flash-lite',
         input: `You are writing Scene ${n} of a 4-scene (${totalSec}s total) viral ${platformName} image-to-video campaign for ages 12–50.
 
 TARGET PLATFORM: ${platformName} (${body.aspectRatio})
@@ -242,7 +242,6 @@ Return ONLY valid JSON:
       : ''
   }
 }`,
-        generation_config: { thinking_level: 'low' },
         store: false,
       });
 
@@ -258,7 +257,7 @@ Return ONLY valid JSON:
 
     // Full 4-panel cohesive fallback mode
     const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
+      model: 'gemini-3.5-flash-lite',
       input: `Create a cohesive 4-panel, ${totalSec}-second ${platformName} (${body.aspectRatio}) viral mid-roll storyboard AND social post pack targeting ages 12 to 50.
 
 VIRAL STORY SELECTED (used for Panels 1, 2, and 4 — NOT about the app!):
