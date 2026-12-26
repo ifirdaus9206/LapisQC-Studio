@@ -82,6 +82,7 @@ interface ImageStudioViewProps {
   onGoToQc: () => void;
   onUpdateProject: (patch: Partial<ProjectRecord>) => Promise<void>;
   onFindIdeas: (category: string, customTopic: string) => Promise<void>;
+  onDeleteIdea?: (ideaId: string) => void;
   onBuildScriptSequential: (ideaText: string) => Promise<void>;
   onRegenerateScene: (panelNumber: 1 | 2 | 3 | 4) => Promise<void>;
   onSavePanelEdits: (panelNumber: 1 | 2 | 3 | 4, patch: Partial<EditablePanelFields>) => Promise<void>;
@@ -122,6 +123,7 @@ export function ImageStudioView({
   onGoToQc,
   onUpdateProject,
   onFindIdeas,
+  onDeleteIdea,
   onBuildScriptSequential,
   onRegenerateScene,
   onSavePanelEdits,
@@ -435,15 +437,28 @@ export function ImageStudioView({
                         <strong>Babak 4 (Penamat &amp; Domain):</strong> {idea.endingBm}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      disabled={planningScript}
-                      onClick={() => void handleSelectIdeaAndAutoAdvance(idea)}
-                      className="mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-600 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
-                    >
-                      <Wand2 className="h-3.5 w-3.5" />
-                      <span>Pilih Idea Ini → Langkah 2</span>
-                    </button>
+                    <div className="mt-3 flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={planningScript}
+                        onClick={() => void handleSelectIdeaAndAutoAdvance(idea)}
+                        className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                      >
+                        <Wand2 className="h-3.5 w-3.5" />
+                        <span>Pilih Idea Ini → Langkah 2</span>
+                      </button>
+                      {onDeleteIdea && (
+                        <button
+                          type="button"
+                          onClick={() => onDeleteIdea(idea.id)}
+                          aria-label="Padam idea"
+                          title="Padam idea ini"
+                          className="inline-flex h-9 items-center justify-center rounded-lg border border-red-200 bg-red-50 px-2.5 text-xs font-bold text-red-700 hover:bg-red-100 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>

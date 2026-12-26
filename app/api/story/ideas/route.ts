@@ -10,6 +10,8 @@ const requestSchema = z.object({
   appName: z.string().max(120).optional().default(''),
   targetDomain: z.string().max(200).optional().default(''),
   appBriefNote: z.string().max(1200).optional().default(''),
+  excludeTitles: z.array(z.string().max(200)).max(20).optional().default([]),
+  variationSeed: z.string().max(60).optional().default(''),
 });
 
 interface RawIdea {
@@ -45,13 +47,20 @@ export async function POST(req: NextRequest) {
       ? `\nLOCKED APP BRIEF NOTE (MANDATORY THEME — DO NOT DRIFT AWAY FROM THIS!):\n${body.appBriefNote.trim()}\n`
       : '';
 
+    const excludeBlock =
+      body.excludeTitles.length > 0
+        ? `\nDO NOT REPEAT ANY OF THESE PREVIOUS IDEAS/ANGLES (invent 3 COMPLETELY NEW, fresh, surprising angles — seed ${body.variationSeed || Date.now()}):\n- ${body.excludeTitles.join('\n- ')}\n`
+        : `\nFRESHNESS SEED ${body.variationSeed || Date.now()}: Generate 3 distinct, creative, non-generic story ideas.\n`;
+
     const interaction = await ai.interactions.create({
       model: 'gemini-3.5-flash-lite',
       input: `You are a viral TikTok story researcher for Malaysia/Southeast Asia & global audiences aged 12 to 50.
 Category: "${body.category}"
 User custom topic hint (optional): "${body.customTopic || 'None'}"
-App to promote in Scene 3 & Scene 4 CTA: "${cleanApp}" (Domain: "${cleanDomain}")${briefBlock}
-${actorDirective}
+App to promote in Scene 3 & Scene 4 CTA: "${cleanApp}" (Domain: "fzhab.online")${briefBlock}
+${actorDirective}${excludeBlock}
+
+STRICT REQUIREMENT: Return EXACTLY 3 DIFFERENT ideas in "ideas" array (each with a totally different plot, setting, and hook from the others).
 
 STRICT APP-THEME ALIGNMENT RULE (CRITICAL):
 - Every story MUST revolve around the REAL everyday problem that "${cleanApp}" solves (as described in the LOCKED APP BRIEF NOTE above)! NEVER invent unrelated random stories (e.g. random office horror, stolen cash, or unrelated animals) that have nothing to do with "${cleanApp}"!

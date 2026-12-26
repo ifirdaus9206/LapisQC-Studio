@@ -9,6 +9,7 @@ const requestSchema = z.object({
   imageMimeType: z.enum(['image/png', 'image/jpeg', 'image/webp']).default('image/png'),
   motionPrompt: z.string().min(1).max(1400),
   spokenDialogueBm: z.string().max(800).optional().default(''),
+  actorType: z.enum(['human', 'cat', 'cartoon3d']).optional().default('human'),
   panelNumber: z.number().int().min(1).max(4).optional().default(1),
   aspectRatio: z.enum(['9:16', '16:9']).default('9:16'),
   resolution: z.enum(['360p', '720p']).default('360p'),
@@ -23,14 +24,21 @@ export async function POST(req: NextRequest) {
     const nativeClipSeconds = Math.max(4, Math.min(10, body.durationSeconds));
 
     const dialogue = body.spokenDialogueBm.trim();
+    const actorVoiceRule =
+      body.actorType === 'cat'
+        ? dialogue
+          ? `CRITICAL TALKING CAT LIP-SYNC: The cat shown in the reference image looks directly into the camera and SPEAKS this exact Bahasa Malaysia line directly from its own moving cat mouth with a lively, expressive talking-cat voice and synchronized jaw/lip motion: "${dialogue}". STRICTLY NO off-screen human narrator and NO background voiceover!`
+          : `The cat shown in the reference image looks directly into the camera and talks with expressive cat mouth lip-sync. STRICTLY NO off-screen narrator!`
+        : dialogue
+          ? `CRITICAL ON-SCREEN CHARACTER LIP-SYNC & VOICE GENDER LOCK: Inspect the exact character shown in the reference image — if the character is MALE, generate a natural Malaysian MALE voice speaking from his moving mouth; if FEMALE, generate a natural Malaysian FEMALE voice speaking from her moving mouth (NEVER mismatch gender!). The character looks straight into the camera and SPEAKS this exact Bahasa Malaysia line aloud from their own mouth with accurate lip-sync: "${dialogue}". STRICTLY NO off-screen background narrator!`
+          : `The exact character in the reference image looks into the camera and speaks directly from their moving mouth with matching voice gender and natural lip-sync. STRICTLY NO off-screen narrator!`;
+
     const talkingDirective =
       body.panelNumber === 3
         ? dialogue
           ? `Smooth commercial smartphone showcase with subtle zoom highlighting the real app screen while a friendly energetic Malaysian speaker explains clearly in Bahasa Malaysia: "${dialogue}". Keep the smartphone screen crisp and readable.`
           : `Smooth commercial smartphone showcase with gentle cinematic zoom highlighting the real app interface cleanly.`
-        : dialogue
-          ? `CRITICAL TALKING CHARACTER LIP-SYNC: The main character/subject shown in the image looks directly into the camera and SPEAKS this exact Bahasa Malaysia line aloud with natural synchronized mouth/lip movement, expressive eyes, and lively gestures (NOT a disembodied background voiceover): "${dialogue}".`
-          : `The main character in the image looks directly into the camera with expressive animated talking motion, natural lip-sync, and lively facial reactions.`;
+        : actorVoiceRule;
 
     const interaction = await mediaBetaAi.interactions.create(
       {

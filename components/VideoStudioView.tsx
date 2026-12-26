@@ -124,14 +124,14 @@ export function VideoStudioView({
   const [savingSetup, setSavingSetup] = useState(false);
 
   const [playingSeq, setPlayingSeq] = useState(false);
-  // Lalai TTS BM (dijamin 100% berbunyi pada semua 4 babak termasuk Video 3!)
-  const [previewAudioSource, setPreviewAudioSource] = useState<'tts' | 'character' | 'muted'>('tts');
+  // Lalai suara asli watak dalam video (bukan suara latar!) supaya lelaki/kucing bercakap terus dari mulutnya
+  const [previewAudioSource, setPreviewAudioSource] = useState<'tts' | 'character' | 'muted'>('character');
   const [previewTtsSpeed, setPreviewTtsSpeed] = useState<number>(1.0);
   const bgmAudioRef = useRef<HTMLAudioElement | null>(null);
   const ttsAudioRef = useRef<HTMLAudioElement | null>(null);
   const [seqIndex, setSeqIndex] = useState(0);
   const [elapsedInClip, setElapsedInClip] = useState(0);
-  const [bottomTab, setBottomTab] = useState<BottomDrawerTab>('clips');
+  const [bottomTab, setBottomTab] = useState<BottomDrawerTab>('settings');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [editingClipNum, setEditingClipNum] = useState<1 | 2 | 3 | 4 | null>(null);
   const [clipScriptDraft, setClipScriptDraft] = useState('');
@@ -659,15 +659,13 @@ export function VideoStudioView({
         />
       )}
 
-      {/* 4 TAB ALAT KEMAS DI BAWAH (1 AKTIF PADA SATU MASA — TIADA SKROL PANJANG BERTINDIH) */}
+      {/* TETAPAN PLATFORM & ARKIB RINGKAS (TANPA DUPLIKASI KOTAK KLIP 1-4) */}
       <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-wrap gap-1.5 border-b border-slate-200 pb-3 dark:border-slate-800">
           {(
             [
-              { id: 'clips', label: '🎞️ Klip 1–4', icon: Film },
               { id: 'settings', label: '⚙️ Platform & Tempoh', icon: Sliders },
               { id: 'vault', label: `📅 Arkib & Fail (${videoArchive?.length ?? 0})`, icon: FolderArchive },
-              { id: 'hashtags', label: '#️⃣ Kapsyen & Hashtag', icon: Hash },
             ] as const
           ).map((t) => (
             <button

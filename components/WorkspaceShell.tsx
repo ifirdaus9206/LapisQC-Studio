@@ -1070,8 +1070,10 @@ export function WorkspaceShell() {
           customTopic,
           actorType,
           appName: activeProject?.appName || '',
-          targetDomain: activeProject?.targetDomain || activeProject?.targetUrl || '',
+          targetDomain: 'fzhab.online',
           appBriefNote,
+          excludeTitles: ideas.map((i) => i.titleBm).filter(Boolean),
+          variationSeed: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         }),
       });
       const data = await res.json();
@@ -1082,6 +1084,10 @@ export function WorkspaceShell() {
     } finally {
       setFindingIdeas(false);
     }
+  }
+
+  function handleDeleteIdea(ideaId: string) {
+    setIdeas((prev) => prev.filter((item) => item.id !== ideaId));
   }
 
   async function persistStoryPanelRecord(
@@ -1708,7 +1714,7 @@ export function WorkspaceShell() {
               logo?.previewUrl ||
               (logo?.dataBase64 ? `data:${logo.mimeType || 'image/png'};base64,${logo.dataBase64}` : null),
             appName: activeProject.appName || 'Bersama FZ App',
-            targetDomain: activeProject.targetDomain || activeProject.targetUrl || 'fzhab.online',
+            targetDomain: 'fzhab.online',
             aspectRatio: activeProject.aspectRatio,
             durationSeconds: Math.max(4, Math.min(20, Math.round(panel.durationSeconds || 9))),
             steps: panel.howToSteps,
@@ -1732,6 +1738,7 @@ export function WorkspaceShell() {
             imageMimeType: media.mimeType || 'image/png',
             motionPrompt: panel.videoMotionPrompt,
             spokenDialogueBm: panel.voiceoverBm || panel.captionBm || '',
+            actorType,
             panelNumber,
             aspectRatio: activeProject.aspectRatio,
             resolution: activeProject.videoQuality,
@@ -2471,6 +2478,7 @@ export function WorkspaceShell() {
                         onGoToQc={() => setActiveTab('audit')}
                         onUpdateProject={persistProjectPatch}
                         onFindIdeas={handleFindIdeas}
+                        onDeleteIdea={handleDeleteIdea}
                         onBuildScriptSequential={handleBuildScriptSequential}
                         onRegenerateScene={handleRegenerateScene}
                         onSavePanelEdits={handleSavePanelEdits}
