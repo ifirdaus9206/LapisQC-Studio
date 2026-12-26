@@ -1374,6 +1374,15 @@ export function WorkspaceShell() {
     }
   }
 
+  function handleClearPanelImage(panelNumber: 1 | 2 | 3 | 4) {
+    setPanelMedia((prev) => {
+      const next = { ...prev };
+      delete next[panelNumber];
+      return next;
+    });
+    showToast(lang === 'bm' ? `Imej Babak ${panelNumber} dipadam. Tekan Jana Imej untuk bina baharu.` : `Scene ${panelNumber} image removed.`);
+  }
+
   async function handleGenerateImage(panelNumber: 1 | 2 | 3 | 4) {
     const panel = storyPanels.find((p) => p.panelNumber === panelNumber);
     if (!panel) return;
@@ -2322,6 +2331,7 @@ export function WorkspaceShell() {
                         onSavePanelEdits={handleSavePanelEdits}
                         onGenerateImage={handleGenerateImage}
                         onGenerateAllImages={handleGenerateAllImages}
+                        onClearPanelImage={handleClearPanelImage}
                         onRenderVideo={handleRenderVideo}
                         onRenderAllVideos={handleRenderAllVideos}
                         onChangeScreenshots={setScreenshots}

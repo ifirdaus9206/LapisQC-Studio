@@ -229,8 +229,8 @@ export function CapCutTimelineEditor({
   });
   const [transition, setTransition] = useState<TransitionKind>('fade');
   const [exportRes, setExportRes] = useState<ExportResolution>(finalVideoResolution ?? '720p');
-  // Kunci 1 suara sahaja secara lalai supaya TIDAK berlaku suara berganda (satu cepat, satu lambat)
-  const [voiceMode, setVoiceMode] = useState<VoiceMode>('character_only');
+  // Kunci 1 suara sahaja: lalai Suara Pembaca BM (TTS) supaya 100% dijamin berbunyi pada semua 4 babak termasuk Video 3
+  const [voiceMode, setVoiceMode] = useState<VoiceMode>('tts_only');
   const [voiceSpeed, setVoiceSpeed] = useState<number>(1.0);
   const [showCaptions, setShowCaptions] = useState(true);
   const [viralWordHighlight, setViralWordHighlight] = useState(true);
