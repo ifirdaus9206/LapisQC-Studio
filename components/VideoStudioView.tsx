@@ -56,7 +56,7 @@ interface VideoStudioViewProps {
   onApplyVoiceoverScripts: (
     updates: Array<{ panelNumber: 1 | 2 | 3 | 4; voiceoverBm: string; voiceoverEn: string }>
   ) => Promise<void>;
-  onRenderVideo: (panelNumber: 1 | 2 | 3 | 4) => Promise<void>;
+  onRenderVideo: (panelNumber: 1 | 2 | 3 | 4) => Promise<boolean | void>;
   onRenderAllVideos: () => Promise<void>;
   bgmUrl?: string | null;
   ttsBmUrl?: string | null;
@@ -389,11 +389,11 @@ export function VideoStudioView({
                   <div className="mt-2 flex gap-1">
                     <button
                       type="button"
-                      disabled={!media?.dataBase64 || isRendering}
+                      disabled={!(media?.dataBase64 || media?.dataUrl) || isRendering}
                       onClick={() => onRenderVideo(n)}
                       className="inline-flex h-7 flex-1 items-center justify-center rounded bg-indigo-600 px-1.5 text-[10px] font-semibold text-white hover:bg-indigo-500 disabled:opacity-40 whitespace-nowrap"
                     >
-                      {media?.videoUrl ? '🔄 Jana Balik' : 'Jana'}
+                      {media?.videoUrl ? '🔄 Jana Balik' : 'Jana Video'}
                     </button>
                     <button
                       type="button"
@@ -421,10 +421,15 @@ export function VideoStudioView({
             })}
           </div>
           {/* 1 BUTANG BESAR DI BAWAH: SAMBUNG KEEMPAT-EMPAT JADI 1 VIDEO */}
-          <div className="mt-3 flex justify-center border-t border-slate-800 pt-3">
+          <div className="mt-3 flex flex-col items-center gap-1.5 border-t border-slate-800 pt-3">
+            {renderedCount < 4 && (
+              <p className="text-[11px] font-semibold text-amber-300">
+                ⚠️ Baru {renderedCount}/4 klip ada video MP4 — sila pastikan semua 4 (termasuk Video 4) siap sebelum sambung!
+              </p>
+            )}
             <button
               type="button"
-              disabled={renderedCount === 0}
+              disabled={renderedCount < 4}
               onClick={() => {
                 const el = document.getElementById('capcut-export-btn') as HTMLButtonElement | null;
                 if (el) {
@@ -435,7 +440,11 @@ export function VideoStudioView({
               className="inline-flex min-h-[44px] w-full max-w-[440px] items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 text-xs font-extrabold text-slate-950 shadow-lg hover:bg-emerald-400 disabled:opacity-40"
             >
               <Film className="h-4 w-4" />
-              <span>2️⃣ Langkah 2 · Sambung 4 Video Jadi 1 Video Lengkap</span>
+              <span>
+                {renderedCount === 4
+                  ? '2️⃣ Langkah 2 · Sambung 4 Video Jadi 1 Video Lengkap'
+                  : `2️⃣ Langkah 2 · Tunggu 4/4 Video Siap (${renderedCount}/4)`}
+              </span>
             </button>
           </div>
         </div>

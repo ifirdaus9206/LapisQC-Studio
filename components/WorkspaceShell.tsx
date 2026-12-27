@@ -1711,11 +1711,16 @@ export function WorkspaceShell() {
     setActiveTab('video');
   }
 
-  async function handleRenderVideo(panelNumber: 1 | 2 | 3 | 4) {
-    if (!activeProject) return;
+  async function handleRenderVideo(panelNumber: 1 | 2 | 3 | 4): Promise<boolean> {
+    if (!activeProject) return false;
     const panel = storyPanels.find((p) => p.panelNumber === panelNumber);
     const media = panelMedia[panelNumber];
-    if (!panel || !media?.dataBase64) return;
+    const resolvedBase64 =
+      media?.dataBase64 ||
+      (typeof media?.dataUrl === 'string' && media.dataUrl.includes(',')
+        ? media.dataUrl.split(',')[1]
+        : '');
+    if (!panel || !resolvedBase64) return false;
     setRenderingPanels((prev) => ({ ...prev, [panelNumber]: true }));
     setVideoError(null);
     try {
@@ -1725,8 +1730,8 @@ export function WorkspaceShell() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          imageBase64: media.dataBase64,
-          imageMimeType: media.mimeType || 'image/png',
+          imageBase64: resolvedBase64,
+          imageMimeType: media?.mimeType || 'image/png',
           motionPrompt: panel.videoMotionPrompt,
           spokenDialogueBm: panel.voiceoverBm || panel.captionBm || '',
           actorType,
@@ -1756,8 +1761,10 @@ export function WorkspaceShell() {
           updatedAt: serverTimestamp(),
         }
       );
+      return true;
     } catch (err) {
       setVideoError(err instanceof Error ? err.message : String(err));
+      return false;
     } finally {
       setRenderingPanels((prev) => ({ ...prev, [panelNumber]: false }));
     }
@@ -1950,10 +1957,16 @@ export function WorkspaceShell() {
   }
 
   async function handleRenderAllVideos() {
-    const anyMissing = ([1, 2, 3, 4] as const).some((n) => panelMedia[n]?.dataBase64 && !panelMedia[n]?.videoUrl);
+    const anyMissing = ([1, 2, 3, 4] as const).some((n) => (panelMedia[n]?.dataBase64 || panelMedia[n]?.dataUrl) && !panelMedia[n]?.videoUrl);
     for (const num of [1, 2, 3, 4] as const) {
-      if (panelMedia[num]?.dataBase64 && (!anyMissing || !panelMedia[num]?.videoUrl)) {
-        await handleRenderVideo(num);
+      const hasImg = Boolean(panelMedia[num]?.dataBase64 || panelMedia[num]?.dataUrl);
+      if (hasImg && (!anyMissing || !panelMedia[num]?.videoUrl)) {
+        const ok = await handleRenderVideo(num);
+        if (!ok) {
+          // Cuba sekali lagi selepas 1.5s supaya Video 1-4 (termasuk Video 4) tidak tertinggal!
+          await new Promise((r) => setTimeout(r, 1500));
+          await handleRenderVideo(num);
+        }
       }
     }
     // Jana juga 1 trek suara sekata yang padan dengan jantina/watak (Puck=Lelaki, Kore=Perempuan, Zephyr=Kucing)

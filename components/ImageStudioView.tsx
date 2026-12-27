@@ -89,7 +89,7 @@ interface ImageStudioViewProps {
   onGenerateImage: (panelNumber: 1 | 2 | 3 | 4) => Promise<void>;
   onGenerateAllImages: () => Promise<void>;
   onClearPanelImage?: (panelNumber: 1 | 2 | 3 | 4) => void;
-  onRenderVideo: (panelNumber: 1 | 2 | 3 | 4) => Promise<void>;
+  onRenderVideo: (panelNumber: 1 | 2 | 3 | 4) => Promise<boolean | void>;
   onRenderAllVideos: () => Promise<void>;
   onChangeScreenshots?: (imgs: SessionUploadedImage[]) => void;
   onApproveImagesGate: () => Promise<void>;
