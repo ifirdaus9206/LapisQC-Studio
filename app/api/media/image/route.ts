@@ -138,7 +138,7 @@ export async function POST(req: NextRequest) {
             },
             {
               type: 'text' as const,
-              text: `STRICT CHARACTER & STORY CONTINUITY: Keep the EXACT SAME main character (identical face, fur/hair color, outfit, proportions), identical art medium/style, and matching environment from this Scene 1 reference image. DO NOT invent a different character or change the visual style. Now illustrate Scene ${body.panelNumber} of the SAME continuous story: ${composedPrompt}`,
+              text: `STRICT CHARACTER & STORY CONTINUITY: Keep ALL the EXACT SAME characters from this Scene 1 reference image (identical faces, fur/hair colors, outfits, proportions, and cast count), identical art medium/style, and matching environment. DO NOT invent a different character, DO NOT switch to a different story, and DO NOT change the visual style. Now illustrate Scene ${body.panelNumber} of the SAME continuous story: ${composedPrompt}`,
             },
           ]
         : composedPrompt,

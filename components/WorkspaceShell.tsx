@@ -1204,9 +1204,11 @@ export function WorkspaceShell() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || `Failed to generate Scene ${sceneNumber}.`);
 
-        if (data.characterBible) {
-          runningBible = data.characterBible;
-          setCharacterBible(runningBible);
+        if (data.characterBible && sceneNumber !== 3) {
+          if (!runningBible || sceneNumber === 1) {
+            runningBible = data.characterBible;
+            setCharacterBible(runningBible);
+          }
         }
         if (data.tiktokPack) {
           finalTiktokPack = data.tiktokPack;
@@ -1387,11 +1389,16 @@ export function WorkspaceShell() {
     setGeneratingPanels((prev) => ({ ...prev, [panelNumber]: true }));
     setStudioError(null);
     try {
+      const scene1RefBase64 =
+        panelMedia[1]?.dataBase64 ||
+        (typeof panelMedia[1]?.dataUrl === 'string' && panelMedia[1].dataUrl.includes(',')
+          ? panelMedia[1].dataUrl.split(',')[1]
+          : '');
       const charRef =
         panelNumber === 2 || panelNumber === 4
           ? charRefOverride ??
-            (panelMedia[1]?.dataBase64
-              ? { mimeType: panelMedia[1].mimeType || 'image/png', dataBase64: panelMedia[1].dataBase64 }
+            (scene1RefBase64
+              ? { mimeType: panelMedia[1]?.mimeType || 'image/png', dataBase64: scene1RefBase64 }
               : undefined)
           : undefined;
 
