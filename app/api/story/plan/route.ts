@@ -220,9 +220,10 @@ ASPECT RATIO: ${body.aspectRatio}
 SPECIFIC DIRECTION FOR SCENE ${n}:
 ${roleRules[n]}
 
-BILINGUAL PROMPT REQUIREMENT (CRITICAL):
+BILINGUAL FILM-SCENE DIALOGUE & PROMPT REQUIREMENT (CRITICAL):
 - STRICT VISUAL STYLE LOCK: Every imagePrompt MUST explicitly begin with and enforce "${styleMeta.labelEn}" (${styleMeta.promptHint}) so different visual styles look dramatically distinct.
-- DIRECT TALKING CHARACTER (NOT BACKGROUND VOICEOVER): For Scenes 1, 2, and 4, "voiceoverBm"/"voiceoverEn" is the EXACT first-person spoken dialogue delivered BY THE ON-SCREEN CHARACTER directly to the camera with synchronized mouth/lip movement and expressive emotions, and "videoMotionPrompt" MUST instruct direct talking-to-camera lip-sync animation + expressive camera zoom.
+- FILM-SCENE FIRST-PERSON DIALOGUE (STRICTLY NO OUTSIDER / CHILD NARRATOR): For Scenes 1, 2, and 4, "voiceoverBm"/"voiceoverEn" MUST be live first-person dialogue spoken directly BY the characters actually shown in the scene (e.g. Ibu speaking directly to Ayah or Ayah panicking: "Alamak sayang, kenapa kasut aku lain sebelah ni?!"). STRICTLY FORBIDDEN for a child, kitten, or outsider to narrate ABOUT them (NEVER write "Korang percaya tak, pagi tadi ibu dengan ayah..."!).
+- "videoMotionPrompt" MUST instruct the on-screen character(s) shown in the frame to speak that line from their own moving mouth while acting out the exact scene (like a live film scene).
 - Provide BOTH English ("imagePrompt", "videoMotionPrompt") AND natural Bahasa Melayu ("imagePromptBm", "videoMotionPromptBm") prompts paced for ${slot.durationSeconds}s on ${platformName}.
 - Avoid baking garbled text inside imagePrompt/imagePromptBm; reserve text for onScreenTextBm/onScreenTextEn.
 

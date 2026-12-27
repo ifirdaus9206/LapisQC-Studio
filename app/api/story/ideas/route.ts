@@ -68,8 +68,9 @@ STRICT APP-THEME ALIGNMENT RULE (CRITICAL):
 - Scene 3 (App Promo & Trust Proof): Smooth mid-roll reveal showing "${cleanApp}" solving THAT EXACT PROBLEM with real app screen proof at "${cleanDomain}".
 - Scene 4 (Ending Payoff + Strong Domain CTA): Resolve the exact situation from Scene 2 by the SAME speaker now happy/relieved AND pull viewers directly to visit "${cleanDomain}"!
 
-CONTINUITY RULE (CRITICAL):
-- Scene 1, Scene 2, and Scene 4 MUST be ONE continuous story with the EXACT SAME character, SAME location, and SAME storyline — NEVER switch to a different story or character!
+CONTINUITY & FILM-SCENE DIALOGUE RULE (CRITICAL):
+- Scene 1, Scene 2, and Scene 4 MUST be ONE continuous film-like story with the EXACT SAME characters, SAME location, and SAME storyline — NEVER switch to a different story or character!
+- STRICT NO OUTSIDER / CHILD NARRATOR: Dialogue in hookBm/cliffhangerBm/endingBm MUST be spoken directly BY the characters acting in the scene (e.g. Ibu speaking directly to Ayah: "Abang, kenapa sebelah kasut lain ni?!"), NEVER a child or outsider saying "pagi tadi ibu dengan ayah...".
 - Scene 3 AND Scene 4 MUST clearly promote "${cleanApp}" and mention "${cleanDomain}" so viewers know the app and visit the domain!
 
 Return ONLY valid JSON with this exact shape:
