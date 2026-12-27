@@ -172,8 +172,8 @@ export async function POST(req: NextRequest) {
       const roleRules: Record<1 | 2 | 3 | 4, string> = {
         1: `Scene 1 (${slot.timeRange}, ${slot.durationSeconds}s, viral_hook): Pure viral story hook from the selected idea. ZERO mention of the app. CRITICAL VISUAL & ACTION RULE: Show the ACTUAL characters from the story actively doing the exact action in the prompt (e.g., if the story is about Ibu & Ayah rushing in chaos putting on mismatched shoes, imagePrompt MUST show BOTH Ibu & Ayah in the middle of that chaotic shoe-wearing moment — NEVER replace them with a lone child/kitten sitting alone talking ABOUT them!). One of the on-screen characters speaks the dialogue aloud with animated mouth/lip-sync in a warm, calm, friendly Malaysian conversational tone (NEVER harsh, NEVER shouty, NEVER a disembodied background narrator!). Establish a vivid "characterBible" listing the exact cast (e.g. Ibu & Ayah), fur/appearance/outfits, Malaysian location, and lighting matching ${styleMeta.labelEn}.`,
         2: `Scene 2 (${slot.timeRange}, ${slot.durationSeconds}s, viral_cliffhanger): Directly continue Scene 1 with the EXACT same cast from characterBible still in the middle of the exact same chaotic/funny action right before the climax. The on-screen character SPEAKS directly from their mouth with expressive facial reactions and lip-sync (NO background narrator, NO switching to a lone detached kitten). ZERO mention of the app.`,
-        3: `Scene 3 (${slot.timeRange}, ${slot.durationSeconds}s, app_promo_trust_proof): Smooth mid-roll break introducing ${body.appName} (${domainDisplay}). Showcase the REAL live app interface clearly inside a smartphone frame with the official logo, highlight trust proof ("${body.qcPassedCount}/${body.qcTotalCount || body.qcPassedCount || 1} QC passed"), and include exactly 3 clear "howToSteps" showing step-by-step how to use the app.`,
-        4: `Scene 4 (${slot.timeRange}, ${slot.durationSeconds}s, viral_ending_cta): STRICT CONTINUITY LOCK — DO NOT SWITCH STORY, LOCATION, LIGHTING, OR CHARACTERS! Immediately RESUME Scene 2's exact cliffhanger in the EXACT SAME setting, lighting, and characters from Scene 1 & Scene 2 (${body.characterBible || 'characterBible'}). Deliver the thrilling/funny payoff to Scene 2's exact cliffhanger, and weave in a quick natural closing shoutout to ${body.appName} at ${domainDisplay}. MUST include real spoken first-person dialogue + lip-sync. Also generate the complete bilingual "tiktokPack" social post pack tailored specifically for ${platformName}.`,
+        3: `Scene 3 (${slot.timeRange}, ${slot.durationSeconds}s, app_promo_trust_proof): ONLY THIS SCENE promotes ${body.appName} (${domainDisplay}). Explain clearly what ${body.appName} does, show the REAL live app interface inside a smartphone frame with the official logo, highlight trust proof ("${body.qcPassedCount}/${body.qcTotalCount || body.qcPassedCount || 1} QC passed"), and include exactly 3 clear "howToSteps" inviting viewers to ${domainDisplay}.`,
+        4: `Scene 4 (${slot.timeRange}, ${slot.durationSeconds}s, pure_story_ending): STRICT CONTINUITY & PURE STORY LOCK — DO NOT MENTION ANY APP, PHONE, OR ${domainDisplay} IN SCENE 4! Immediately RESUME Scene 2's exact cliffhanger in the EXACT SAME setting, lighting, and characters from Scene 1 & Scene 2 (${body.characterBible || 'characterBible'}). Deliver the pure dramatic/scary/funny story ending to Scene 2's cliffhanger (100% pure movie ending, ZERO app/link promo!). Also generate the complete bilingual "tiktokPack" social post pack (caption/hashtags/pinnedComment/bio pointing to ${domainDisplay}) tailored for ${platformName}.`,
       };
 
       // For Scene 4, only show Scene 1 & Scene 2 in priorContext so Scene 3's promo screen NEVER breaks Scene 4's story/location continuity!
@@ -220,13 +220,12 @@ ${body.characterBible || 'Create a crisp, consistent visual characterBible in th
 PREVIOUS SCENES ALREADY GENERATED:
 ${priorContext}
 
-APP DETAILS (for Scene 3 promo & Scene 4 gentle CTA):
+${n === 3 ? `APP DETAILS (FOR SCENE 3 ONLY — DO NOT USE IN SCENES 1, 2, OR 4):
 - App Name: ${body.appName}
-- Audited URL: ${body.targetUrl}
 - Main Destination Domain: ${domainDisplay}
 - Brand Tagline: ${body.brandTagline || 'Simple, tested, and ready to use'}
 - Verified QC Proof: ${body.qcPassedCount}/${body.qcTotalCount || body.qcPassedCount || 1} QC passed
-- User How-To Hint: ${body.howToHint || 'Show 3 clear steps inside the app'}
+- User How-To Hint: ${body.howToHint || 'Show 3 clear steps inside the app'}` : `PURE STORY SCENE (${n}): DO NOT mention ${body.appName} or ${domainDisplay} in dialogue or imagePrompt!`}
 
 VISUAL STYLE: ${styleMeta.labelEn} (${styleMeta.promptHint})
 ASPECT RATIO: ${body.aspectRatio}

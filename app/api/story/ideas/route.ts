@@ -49,46 +49,41 @@ export async function POST(req: NextRequest) {
           : 'CAST LOCK (REAL MALAYSIAN HUMANS IN ACTION): Relatable real Malaysian human characters actively acting out the exact story action in authentic TikTok UGC style (e.g. if the story is about Ibu & Ayah rushing with mismatched shoes, show Ibu & Ayah themselves in the scene — NEVER a detached narrator). STRICTLY ZERO CATS and ZERO ANIMALS!';
 
     const cleanApp = body.appName.trim() || 'aplikasi pintar kami';
-    const cleanDomain =
-      body.targetDomain.trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '') || 'fzhab.online';
-    const briefBlock = body.appBriefNote.trim()
-      ? `\nLOCKED APP BRIEF NOTE (MANDATORY THEME — DO NOT DRIFT AWAY FROM THIS!):\n${body.appBriefNote.trim()}\n`
-      : '';
-
-    const excludeBlock =
-      body.excludeTitles.length > 0
-        ? `\nDO NOT REPEAT ANY OF THESE PREVIOUS IDEAS/ANGLES (invent 3 COMPLETELY NEW, fresh, surprising angles — seed ${body.variationSeed || Date.now()}):\n- ${body.excludeTitles.join('\n- ')}\n`
-        : `\nFRESHNESS SEED ${body.variationSeed || Date.now()}: Generate 3 distinct, creative, non-generic story ideas.\n`;
-
+    const cleanDomain = 'fzhab.online';
     const isHorror = body.category === 'horror_ghost';
     const genreRule = isHorror
       ? `GENRE LOCK — REAL MALAYSIAN GHOST HORROR MOVIE (SERAM BETUL!):
-- Scenes 1, 2, and 4 MUST be a GENUINE SCARY GHOST STORY (dark haunted house, eerie kampung road at 2 AM, flickering corridor light, creepy mirror reflection, shadow behind the door, pontianak/pocong/penunggu vibe).
-- DO NOT dilute Scene 1 or Scene 2 into a skincare/morning-routine/app commercial! Keep Scene 1 & 2 100% pure scary ghost movie!`
+- Scenes 1, 2, and 4 MUST be a GENUINE SCARY GHOST STORY (e.g., late-night kampung bridge, abandoned lift, eerie homestay, mystical keris, mysterious shadow at 2 AM — vary locations & plots widely!).
+- STRICTLY ZERO mention of any app, phone, or website in Scene 1, Scene 2, and Scene 4!`
       : `GENRE LOCK — PURE MOVIE STORYTELLING (${body.category}):
-- Scenes 1, 2, and 4 MUST be 100% faithful to the "${body.category}" movie genre with real dramatic/comedic/suspenseful plot — DO NOT turn Scene 1 or Scene 2 into a boring app ad!`;
+- Scenes 1, 2, and 4 MUST be 100% pure "${body.category}" movie storytelling with totally fresh, varied plots and locations — DO NOT repeat morning-rush/shoe/mirror templates unless requested!
+- STRICTLY ZERO mention of any app, phone, or website in Scene 1, Scene 2, and Scene 4!`;
+
+    const excludeBlock =
+      body.excludeTitles.length > 0
+        ? `\nDO NOT REPEAT ANY OF THESE PREVIOUS IDEAS/ANGLES OR SIMILAR SETTINGS (invent 3 COMPLETELY NEW, fresh plots & locations — seed ${body.variationSeed || Date.now()}):\n- ${body.excludeTitles.join('\n- ')}\n`
+        : `\nFRESHNESS SEED ${body.variationSeed || Date.now()}: Generate 3 wildly different, creative movie plots with different locations and conflicts.\n`;
 
     const interaction = await ai.interactions.create({
       model: AI_MODELS.FAST_TEXT,
       input: `You are a viral Malaysian short-film & TikTok story director for audiences aged 12 to 50.
 Genre / Category: "${body.category}"
 User custom topic hint (optional): "${body.customTopic || 'None'}"
-App to promote in Scene 3 mid-roll break & Scene 4 closing CTA: "${cleanApp}" (Domain: "fzhab.online")${briefBlock}
+App to promote ONLY in Scene 3: "${cleanApp}" (Domain: "${cleanDomain}")
 ${actorDirective}
 ${genreRule}${excludeBlock}
 
-STRICT REQUIREMENT: Return EXACTLY 3 DIFFERENT ideas in "ideas" array (each with a totally different plot, setting, and hook from the others).
+STRICT REQUIREMENT: Return EXACTLY 3 DIFFERENT ideas in "ideas" array (each with a totally different plot, location, and hook from the others — never reuse the same plot with just a different character!).
 
-4-SCENE MOVIE + MID-ROLL PROMO STRUCTURE (CRITICAL):
-- Scene 1 (Hook): Opening of the ${body.category} movie — gripping, vivid location & characters in action. ZERO mention of the app.
-- Scene 2 (Cliffhanger): Direct continuation of Scene 1 in the EXACT SAME location & characters, escalating to the peak suspense/scare/twist — STOP right at the cliffhanger! ZERO mention of the app.
-- Scene 3 (Mid-Roll App Promo Break): Smooth commercial pause showcasing "${cleanApp}" at "fzhab.online".
-- Scene 4 (Resume Scene 2 Cliffhanger + Closing CTA): Immediately RESUME Scene 2's exact cliffhanger in the EXACT SAME location & characters, deliver the climax/twist payoff, and weave in a quick natural closing shoutout to "${cleanApp}" at "fzhab.online"!
+4-SCENE SEPARATE STORY + SCENE 3 APP PROMO STRUCTURE (CRITICAL):
+- Scene 1 (Hook): Pure movie opening for "${body.category}". ZERO mention of the app or link.
+- Scene 2 (Cliffhanger): Direct continuation of Scene 1 in the EXACT SAME location & characters, escalating to peak suspense/comedy/twist. ZERO mention of the app or link.
+- Scene 3 (ONLY App Promo Break): Smooth mid-roll break dedicated 100% to explaining "${cleanApp}" and inviting viewers to "${cleanDomain}".
+- Scene 4 (Pure Story Finale): Immediately RESUME Scene 2's exact cliffhanger and finish the story naturally (scary twist or funny payoff). STRICTLY ZERO mention of "${cleanApp}", ZERO mention of "${cleanDomain}", and ZERO app/link promotion in Scene 4!
 
 CONTINUITY & FILM-SCENE DIALOGUE RULE (CRITICAL):
 - Scene 1, Scene 2, and Scene 4 MUST be ONE continuous film-like story with the EXACT SAME characters, SAME location, and SAME storyline — NEVER switch to a different story or character!
-- STRICT NO OUTSIDER / CHILD NARRATOR: Dialogue in hookBm/cliffhangerBm/endingBm MUST be spoken directly BY the characters acting in the scene (e.g. Ibu speaking directly to Ayah: "Abang, kenapa sebelah kasut lain ni?!"), NEVER a child or outsider saying "pagi tadi ibu dengan ayah...".
-- Scene 3 AND Scene 4 MUST clearly promote "${cleanApp}" and mention "${cleanDomain}" so viewers know the app and visit the domain!
+- STRICT NO OUTSIDER / CHILD NARRATOR: Dialogue in hookBm/cliffhangerBm/endingBm MUST be spoken directly BY the characters acting in the scene, never an outsider narrating about them.
 
 Return ONLY valid JSON with this exact shape:
 {
@@ -96,14 +91,14 @@ Return ONLY valid JSON with this exact shape:
     {
       "titleBm": "Tajuk cerita pendek BM",
       "titleEn": "Short story title EN",
-      "hookBm": "Babak 1 (0-9s): Hook visual & ayat pertama watak bercakap (maks 15 patah perkataan)",
-      "hookEn": "Scene 1 (0-9s): Visual hook & first spoken line (max 15 words)",
-      "cliffhangerBm": "Babak 2 (9-18s): Sambungan terus cerita Babak 1 hingga puncak suspens/lucu (maks 15 patah perkataan)",
-      "cliffhangerEn": "Scene 2 (9-18s): Direct continuation of Scene 1 into cliffhanger (max 15 words)",
-      "promoBm": "Babak 3 (18-27s): Promosi ${cleanApp} tunjuk skrin sebenar & ajak cuba percuma di ${cleanDomain} (maks 15 patah perkataan)",
-      "promoEn": "Scene 3 (18-27s): Promote ${cleanApp} with real screen proof & invite to ${cleanDomain} (max 15 words)",
-      "endingBm": "Babak 4 (27-36s): Penamat konflik Babak 2 + ajakan kuat layari ${cleanDomain} sekarang (maks 15 patah perkataan)",
-      "endingEn": "Scene 4 (27-36s): Direct resolution of Scene 2 + strong CTA to visit ${cleanDomain} (max 15 words)",
+      "hookBm": "Babak 1 (0-6s): Hook visual & dialog watak (TIADA app/link)",
+      "hookEn": "Scene 1 (0-6s): Visual hook & spoken line (NO app/link)",
+      "cliffhangerBm": "Babak 2 (6-12s): Sambungan terus Babak 1 hingga puncak suspens/lucu (TIADA app/link)",
+      "cliffhangerEn": "Scene 2 (6-12s): Direct continuation of Scene 1 into cliffhanger (NO app/link)",
+      "promoBm": "Babak 3 (12-18s): Promosi penuh ${cleanApp} — tunjuk skrin sebenar & ajak layari ${cleanDomain}",
+      "promoEn": "Scene 3 (12-18s): Full ${cleanApp} promo — real screen proof & invite to ${cleanDomain}",
+      "endingBm": "Babak 4 (18-24s): Penamat tulen konflik Babak 2 oleh watak sama (TIADA app/link)",
+      "endingEn": "Scene 4 (18-24s): Pure story resolution of Scene 2 by same characters (NO app/link)",
       "whyViralBm": "1 ayat sebab cerita ini tarik umur 12-50 tahun",
       "whyViralEn": "1 sentence why ages 12-50 watch till the end"
     }
