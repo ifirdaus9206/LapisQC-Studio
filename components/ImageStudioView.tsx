@@ -378,21 +378,25 @@ export function ImageStudioView({
           {/* 1C. Cari Idea Cerita Viral */}
           <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
             <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
-              💡 3. Cari Idea Cerita (Klik Idea → Auto-Bina 4 Babak & Masuk Langkah 2)
+              💡 3. Pilih Genre Filem / Cerita &amp; Cari Idea (Klik Idea → Auto-Bina 4 Babak)
             </p>
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {VIRAL_CATEGORIES.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setCategory(c.id)}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all ${
+                    category === c.id
+                      ? 'border-[#4F46E5] bg-[#4F46E5] text-white shadow-sm'
+                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200'
+                  }`}
+                >
+                  {lang === 'bm' ? c.labelBm : c.labelEn}
+                </button>
+              ))}
+            </div>
             <div className="mt-2.5 flex flex-wrap gap-2">
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                aria-label="Kategori cerita"
-                className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-              >
-                {VIRAL_CATEGORIES.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {lang === 'bm' ? c.labelBm : c.labelEn}
-                  </option>
-                ))}
-              </select>
               <input
                 type="text"
                 value={customTopic}
