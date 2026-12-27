@@ -72,9 +72,9 @@ export async function POST(req: NextRequest) {
           text: promptText,
         },
       ],
-      background: false,
-      store: false,
-      stream: false,
+      background: false as const,
+      store: false as const,
+      stream: false as const,
       response_format: {
         type: 'video' as const,
         aspect_ratio: body.aspectRatio,
