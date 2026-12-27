@@ -2670,11 +2670,6 @@ export function WorkspaceShell() {
                       <FinishedVideoVaultView
                         project={activeProject}
                         videoArchive={videoArchive}
-                        promoLibrary={promoLibrary}
-                        lockedPromoId={lockedPromoId}
-                        onSelectAndLockPromo={handleSelectAndLockPromo}
-                        onDeletePromoFromLibrary={handleDeletePromoFromLibrary}
-                        onRebuildPromo3FromQc={handleRebuildPromo3FromQc}
                         lang={lang}
                         onStartFreshVideo={handleStartFreshVideoCampaign}
                         onGoToVideoEditor={() => setActiveTab('video')}
