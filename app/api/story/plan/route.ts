@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { ai, extractJsonFromText, formatGeminiError } from '@/lib/gemini';
+import { AI_MODELS, guardDailySpend } from '@/lib/aiRouter';
 import {
   clampStr,
   computePanelSchedule,
@@ -151,6 +152,13 @@ function normalizeTiktokPack(tp?: RawTiktokPack) {
 export async function POST(req: NextRequest) {
   try {
     const body = requestSchema.parse(await req.json());
+    const spend = guardDailySpend('text');
+    if (!spend.allowed) {
+      return NextResponse.json(
+        { error: `Had harian skrip (${spend.limit}) dicapai.` },
+        { status: 429 }
+      );
+    }
     const styleMeta = VISUAL_STYLES.find((s) => s.id === body.selectedStyle) ?? VISUAL_STYLES[0];
     // Semua promosi video, komen pinned & pautan bio guna domain rasmi kumpulan Bersama FZ
     const domainDisplay = 'fzhab.online';
@@ -193,7 +201,7 @@ export async function POST(req: NextRequest) {
             : 'CAST & ACTION LOCK (MALAYSIAN HUMANS): Real relatable Malaysian HUMAN characters acting out the exact scene from the story idea (e.g., Ibu & Ayah themselves if the story is about them — NEVER a detached solo narrator!). Keep the exact same human cast, faces, outfits, and location across Scenes 1, 2, and 4 with mouth lip-sync. STRICTLY ZERO CATS AND ZERO ANIMALS!';
 
       const interaction = await ai.interactions.create({
-        model: 'gemini-3.5-flash-lite',
+        model: AI_MODELS.FAST_TEXT,
         input: `You are writing Scene ${n} of a 4-scene (${totalSec}s total) viral ${platformName} UGC storytime video campaign for ages 12–50 (rendered by gemini-omni-1.2-flash).
 
 TARGET PLATFORM: ${platformName} (${body.aspectRatio})

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { ai, extractJsonFromText, formatGeminiError } from '@/lib/gemini';
+import { AI_MODELS, guardDailySpend } from '@/lib/aiRouter';
 import { clampStr } from '@/lib/types';
 
 const requestSchema = z.object({
@@ -32,6 +33,13 @@ interface RawIdea {
 export async function POST(req: NextRequest) {
   try {
     const body = requestSchema.parse(await req.json());
+    const spend = guardDailySpend('text');
+    if (!spend.allowed) {
+      return NextResponse.json(
+        { error: `Had harian janaan idea (${spend.limit}) dicapai. Cuba semula esok atau naikkan MAX_DAILY_TEXT_CALLS.` },
+        { status: 429 }
+      );
+    }
 
     const actorDirective =
       body.actorType === 'cat'
@@ -61,7 +69,7 @@ export async function POST(req: NextRequest) {
 - Scenes 1, 2, and 4 MUST be 100% faithful to the "${body.category}" movie genre with real dramatic/comedic/suspenseful plot — DO NOT turn Scene 1 or Scene 2 into a boring app ad!`;
 
     const interaction = await ai.interactions.create({
-      model: 'gemini-3.5-flash-lite',
+      model: AI_MODELS.FAST_TEXT,
       input: `You are a viral Malaysian short-film & TikTok story director for audiences aged 12 to 50.
 Genre / Category: "${body.category}"
 User custom topic hint (optional): "${body.customTopic || 'None'}"

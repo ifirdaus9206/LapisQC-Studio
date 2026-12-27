@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { ai, extractJsonFromText, isSafeHttpUrl } from '@/lib/gemini';
+import { AI_MODELS } from '@/lib/aiRouter';
 
 export const maxDuration = 30;
 
@@ -289,7 +290,7 @@ Pulangkan HANYA JSON sah tanpa markdown:
 }`;
 
       const res = await ai.models.generateContent({
-        model: 'gemini-3.5-flash-lite',
+        model: AI_MODELS.FAST_TEXT,
         contents: prompt,
         config: { responseMimeType: 'application/json', maxOutputTokens: 700 },
       });

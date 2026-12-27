@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { mediaBetaAi, formatGeminiError } from '@/lib/gemini';
+import { AI_MODELS, guardDailySpend } from '@/lib/aiRouter';
 
 export const maxDuration = 300;
 
@@ -29,6 +30,13 @@ const requestSchema = z.object({
 export async function POST(req: NextRequest) {
   try {
     const body = requestSchema.parse(await req.json());
+    const spend = guardDailySpend('video');
+    if (!spend.allowed) {
+      return NextResponse.json(
+        { error: `Had keselamatan harian video AI (${spend.limit} klip) dicapai untuk melindungi baki akaun anda.` },
+        { status: 429 }
+      );
+    }
     // Jimat kos ~35%: hadkan janaan klip API kepada 4-6s (cukup untuk 1 ayat dialog lengkap, jimat token video!)
     const nativeClipSeconds = Math.max(4, Math.min(6, body.durationSeconds));
 
@@ -60,7 +68,7 @@ export async function POST(req: NextRequest) {
     const fullPromptText = `${talkingDirective} ${cleanMotionPrompt}. Keep characters, colors, and style strictly consistent with the reference frame. Dynamic camera movement paced for ${cleanPlatform || 'short-form video'} (target scene ${body.durationSeconds}s).`;
 
     const buildPayload = (promptText: string) => ({
-      model: 'gemini-omni-1.2-flash',
+      model: AI_MODELS.VIDEO_OMNI,
       input: [
         {
           type: 'image' as const,

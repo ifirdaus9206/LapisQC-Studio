@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { ai, formatGeminiError, isSafeHttpUrl } from '@/lib/gemini';
+import { AI_MODELS, guardDailySpend } from '@/lib/aiRouter';
 import { VISUAL_STYLES } from '@/lib/types';
 
 export const maxDuration = 120;
@@ -102,6 +103,13 @@ const STRONG_STYLE_DIRECTIVES: Record<
 export async function POST(req: NextRequest) {
   try {
     const body = requestSchema.parse(await req.json());
+    const spend = guardDailySpend('image');
+    if (!spend.allowed) {
+      return NextResponse.json(
+        { error: `Had keselamatan harian imej (${spend.limit}) dicapai untuk elak bil tinggi.` },
+        { status: 429 }
+      );
+    }
     const styleObj = VISUAL_STYLES.find((s) => s.id === body.style) ?? VISUAL_STYLES[0];
     const strongStyleLead = STRONG_STYLE_DIRECTIVES[body.style] ?? STRONG_STYLE_DIRECTIVES.cinematic;
 
@@ -128,7 +136,7 @@ export async function POST(req: NextRequest) {
     );
 
     const interaction = await ai.interactions.create({
-      model: 'gemini-3.1-flash-lite-image',
+      model: AI_MODELS.IMAGE_GEN,
       input: useCharRef
         ? [
             {

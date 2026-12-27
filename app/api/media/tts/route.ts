@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { audioAi, formatGeminiError } from '@/lib/gemini';
+import { AI_MODELS, guardDailySpend } from '@/lib/aiRouter';
 
 export const maxDuration = 120;
 
@@ -14,10 +15,17 @@ const requestSchema = z.object({
 export async function POST(req: NextRequest) {
   try {
     const body = requestSchema.parse(await req.json());
+    const spend = guardDailySpend('tts');
+    if (!spend.allowed) {
+      return NextResponse.json(
+        { error: `Had harian suara TTS (${spend.limit}) dicapai.` },
+        { status: 429 }
+      );
+    }
     const langCode = body.language === 'bm' ? 'ms-MY' : 'en-US';
 
     const interaction = await audioAi.interactions.create({
-      model: 'gemini-3.8-flash-lite-tts',
+      model: AI_MODELS.TTS_VOICE,
       input: [
         {
           type: 'text',
