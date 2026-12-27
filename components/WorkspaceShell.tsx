@@ -39,12 +39,16 @@ import {
   clearActiveDraftVaultOnly,
   clearProjectVault,
   deleteArchivedVideoFromVault,
+  deletePromoClipFromLibrary,
   loadProjectVault,
   RestoredArchivedVideo,
+  RestoredPromoClip,
   saveFinalVideoToVault,
   savePanelImageToVault,
   savePanelVideoToVault,
   saveProjectAudioToVault,
+  savePromoClipToLibrary,
+  setLockedPromoClipId,
 } from '@/lib/mediaVault';
 import { downloadPlayStoreComplianceCsv } from '@/lib/csvReport';
 import {
@@ -149,6 +153,8 @@ export function WorkspaceShell() {
     mimeType: string;
   } | null>(null);
   const [videoArchive, setVideoArchive] = useState<RestoredArchivedVideo[]>([]);
+  const [promoLibrary, setPromoLibrary] = useState<RestoredPromoClip[]>([]);
+  const [lockedPromoId, setLockedPromoId] = useState<string | null>(null);
   const [buildingSyncAll, setBuildingSyncAll] = useState(false);
 
   // Fasa 1: Muat semula semua imej, video, suara, muzik & video akhir dari IndexedDB bila buka/refresh projek
@@ -157,13 +163,26 @@ export function WorkspaceShell() {
     let cancelled = false;
     void loadProjectVault(activeProjectId).then((restored) => {
       if (cancelled) return;
-      if (Object.keys(restored.panels).length > 0) {
-        setPanelMedia(restored.panels);
+      const lockedPromo = restored.promoLibrary?.find((p) => p.id === restored.lockedPromoId);
+      const nextPanels = { ...restored.panels };
+      if (lockedPromo && !nextPanels[3]?.videoUrl) {
+        nextPanels[3] = {
+          dataUrl: lockedPromo.imageDataUrl,
+          dataBase64: lockedPromo.imageBase64,
+          mimeType: lockedPromo.imageMimeType,
+          videoUrl: lockedPromo.videoUrl,
+          videoBlob: lockedPromo.videoBlob,
+        };
+      }
+      if (Object.keys(nextPanels).length > 0) {
+        setPanelMedia(nextPanels);
       }
       setVaultBgmUrl(restored.bgmUrl ?? null);
       setVaultTtsBmUrl(restored.ttsBmUrl ?? null);
       setFinalVideoUrl(restored.finalVideoUrl ?? null);
       setVideoArchive(restored.videoArchive ?? []);
+      setPromoLibrary(restored.promoLibrary ?? []);
+      setLockedPromoId(restored.lockedPromoId ?? null);
       if (restored.finalVideoResolution) {
         setFinalVideoResolution(restored.finalVideoResolution);
       }
@@ -1220,9 +1239,29 @@ export function WorkspaceShell() {
         setStoryPanels([...builtPanels].sort((a, b) => a.panelNumber - b.panelNumber));
 
         // Auto-bina imej setiap babak (Babak 2 & 4 guna Imej 1 sebagai gambar rujukan watak rasmi!)
-        const generated = await generateImageForPanel(saved, scene1ImageRef);
-        if (sceneNumber === 1 && generated) {
-          scene1ImageRef = { mimeType: generated.mimeType, dataBase64: generated.dataBase64 };
+        // Jika Video 3 Promosi sudah dikunci, guna terus Video 3 yang dikunci tanpa bazir token!
+        const lockedPromo = sceneNumber === 3 ? promoLibrary.find((p) => p.id === lockedPromoId) : undefined;
+        if (sceneNumber === 3 && lockedPromo) {
+          setPanelMedia((prev) => ({
+            ...prev,
+            3: {
+              dataUrl: lockedPromo.imageDataUrl,
+              dataBase64: lockedPromo.imageBase64,
+              mimeType: lockedPromo.imageMimeType,
+              videoUrl: lockedPromo.videoUrl,
+            },
+          }));
+          void savePanelImageToVault(activeProject.id, 3, {
+            dataUrl: lockedPromo.imageDataUrl,
+            dataBase64: lockedPromo.imageBase64,
+            mimeType: lockedPromo.imageMimeType,
+          });
+          void savePanelVideoToVault(activeProject.id, 3, lockedPromo.videoBlob);
+        } else {
+          const generated = await generateImageForPanel(saved, scene1ImageRef);
+          if (sceneNumber === 1 && generated) {
+            scene1ImageRef = { mimeType: generated.mimeType, dataBase64: generated.dataBase64 };
+          }
         }
       }
 
@@ -1670,7 +1709,27 @@ export function WorkspaceShell() {
     if (!activeProject) return;
     // Kosongkan HANYA meja kerja aktif — semua video siap dalam Tab 5 Simpanan Video kekal selamat!
     await clearActiveDraftVaultOnly(activeProject.id);
-    setPanelMedia({});
+    const lockedPromo = promoLibrary.find((p) => p.id === lockedPromoId);
+    setPanelMedia(
+      lockedPromo
+        ? {
+            3: {
+              dataUrl: lockedPromo.imageDataUrl,
+              dataBase64: lockedPromo.imageBase64,
+              mimeType: lockedPromo.imageMimeType,
+              videoUrl: lockedPromo.videoUrl,
+            },
+          }
+        : {}
+    );
+    if (lockedPromo) {
+      void savePanelImageToVault(activeProject.id, 3, {
+        dataUrl: lockedPromo.imageDataUrl,
+        dataBase64: lockedPromo.imageBase64,
+        mimeType: lockedPromo.imageMimeType,
+      });
+      void savePanelVideoToVault(activeProject.id, 3, lockedPromo.videoBlob);
+    }
     setVaultBgmUrl(null);
     setVaultTtsBmUrl(null);
     setFinalVideoUrl(null);
@@ -1812,6 +1871,23 @@ export function WorkspaceShell() {
         [panelNumber]: { ...prev[panelNumber], videoUrl },
       }));
       void savePanelVideoToVault(activeProject.id, panelNumber, blob);
+      if (panelNumber === 3 && activeProject) {
+        const promoRes = await savePromoClipToLibrary(
+          activeProject.id,
+          {
+            label: `${activeProject.appName || 'App'} · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
+            imageDataUrl: media?.dataUrl || '',
+            imageBase64: resolvedBase64,
+            imageMimeType: media?.mimeType || 'image/png',
+            videoBlob: blob,
+          },
+          true
+        );
+        setPromoLibrary(
+          promoRes.list.map((p) => ({ ...p, videoUrl: URL.createObjectURL(p.videoBlob) }))
+        );
+        setLockedPromoId(promoRes.lockedId);
+      }
       await updateDoc(
         doc(db, 'projects', activeProject.id, 'storyPanels', `panel_${panelNumber}`),
         {
@@ -2012,6 +2088,48 @@ export function WorkspaceShell() {
         `projects/${activeProject.id}/storyPanels`
       );
     }
+  }
+
+  async function handleSelectAndLockPromo(promoId: string) {
+    if (!activeProject) return;
+    const found = promoLibrary.find((p) => p.id === promoId);
+    if (!found) return;
+    await setLockedPromoClipId(activeProject.id, promoId);
+    setLockedPromoId(promoId);
+    setPanelMedia((prev) => ({
+      ...prev,
+      3: {
+        dataUrl: found.imageDataUrl,
+        dataBase64: found.imageBase64,
+        mimeType: found.imageMimeType,
+        videoUrl: found.videoUrl,
+      },
+    }));
+    await savePanelImageToVault(activeProject.id, 3, {
+      dataUrl: found.imageDataUrl,
+      dataBase64: found.imageBase64,
+      mimeType: found.imageMimeType,
+    });
+    await savePanelVideoToVault(activeProject.id, 3, found.videoBlob);
+    showToast(`🔒 Video Promosi "${found.label}" dipilih & dikunci sebagai Video 3!`);
+  }
+
+  async function handleDeletePromoFromLibrary(promoId: string) {
+    if (!activeProject) return;
+    const res = await deletePromoClipFromLibrary(activeProject.id, promoId);
+    setPromoLibrary(res.list.map((p) => ({ ...p, videoUrl: URL.createObjectURL(p.videoBlob) })));
+    setLockedPromoId(res.lockedId);
+    showToast('🗑️ Video Promosi dipadam daripada simpanan.');
+  }
+
+  async function handleRebuildPromo3FromQc() {
+    if (!activeProject) return;
+    const panel3 = storyPanels.find((p) => p.panelNumber === 3);
+    if (!panel3) return;
+    await setLockedPromoClipId(activeProject.id, null);
+    setLockedPromoId(null);
+    await generateImageForPanel(panel3);
+    await handleRenderVideo(3);
   }
 
   async function handleRenderAllVideos() {
@@ -2552,6 +2670,11 @@ export function WorkspaceShell() {
                       <FinishedVideoVaultView
                         project={activeProject}
                         videoArchive={videoArchive}
+                        promoLibrary={promoLibrary}
+                        lockedPromoId={lockedPromoId}
+                        onSelectAndLockPromo={handleSelectAndLockPromo}
+                        onDeletePromoFromLibrary={handleDeletePromoFromLibrary}
+                        onRebuildPromo3FromQc={handleRebuildPromo3FromQc}
                         lang={lang}
                         onStartFreshVideo={handleStartFreshVideoCampaign}
                         onGoToVideoEditor={() => setActiveTab('video')}
@@ -2588,6 +2711,11 @@ export function WorkspaceShell() {
                         finalVideoUrl={finalVideoUrl}
                         finalVideoResolution={finalVideoResolution}
                         videoArchive={videoArchive}
+                        promoLibrary={promoLibrary}
+                        lockedPromoId={lockedPromoId}
+                        onSelectAndLockPromo={handleSelectAndLockPromo}
+                        onDeletePromoFromLibrary={handleDeletePromoFromLibrary}
+                        onRebuildPromo3FromQc={handleRebuildPromo3FromQc}
                         buildingSyncAll={buildingSyncAll}
                         onBuildAllSyncMedia={handleBuildAllSyncMedia}
                         onExportedFinalVideo={handleExportedFinalVideo}

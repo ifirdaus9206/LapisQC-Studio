@@ -51,6 +51,27 @@ export interface RestoredArchivedVideo {
   createdAt: number;
 }
 
+export interface StoredPromoClip {
+  id: string;
+  label: string;
+  imageDataUrl: string;
+  imageBase64: string;
+  imageMimeType: string;
+  videoBlob: Blob;
+  createdAt: number;
+}
+
+export interface RestoredPromoClip {
+  id: string;
+  label: string;
+  imageDataUrl: string;
+  imageBase64: string;
+  imageMimeType: string;
+  videoUrl: string;
+  videoBlob: Blob;
+  createdAt: number;
+}
+
 function openVaultDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
@@ -221,6 +242,69 @@ export interface RestoredProjectVault {
   finalVideoResolution?: '720p' | '1080p';
   finalVideoMimeType?: string;
   videoArchive: RestoredArchivedVideo[];
+  promoLibrary: RestoredPromoClip[];
+  lockedPromoId: string | null;
+}
+
+function promoLibraryKey(projectId: string) {
+  return `proj:${projectId}:promoLibrary`;
+}
+
+function lockedPromoKey(projectId: string) {
+  return `proj:${projectId}:lockedPromoId`;
+}
+
+export async function savePromoClipToLibrary(
+  projectId: string,
+  input: Omit<StoredPromoClip, 'id' | 'createdAt'>,
+  lockImmediately = true
+): Promise<{ list: StoredPromoClip[]; lockedId: string | null }> {
+  const existing = (await idbGet<StoredPromoClip[]>(promoLibraryKey(projectId))) ?? [];
+  const id = `promo_${Date.now()}`;
+  const entry: StoredPromoClip = {
+    id,
+    label: input.label || `Video Promosi #${existing.length + 1}`,
+    imageDataUrl: input.imageDataUrl,
+    imageBase64: input.imageBase64,
+    imageMimeType: input.imageMimeType,
+    videoBlob: input.videoBlob,
+    createdAt: Date.now(),
+  };
+  const next = [entry, ...existing].slice(0, 8);
+  await idbSet<StoredPromoClip[]>(promoLibraryKey(projectId), next);
+  if (lockImmediately) {
+    await idbSet<string>(lockedPromoKey(projectId), id);
+  }
+  const lockedId = lockImmediately
+    ? id
+    : (await idbGet<string>(lockedPromoKey(projectId))) ?? null;
+  return { list: next, lockedId };
+}
+
+export async function setLockedPromoClipId(
+  projectId: string,
+  promoId: string | null
+): Promise<void> {
+  if (!promoId) {
+    await idbDelete(lockedPromoKey(projectId));
+  } else {
+    await idbSet<string>(lockedPromoKey(projectId), promoId);
+  }
+}
+
+export async function deletePromoClipFromLibrary(
+  projectId: string,
+  promoId: string
+): Promise<{ list: StoredPromoClip[]; lockedId: string | null }> {
+  const existing = (await idbGet<StoredPromoClip[]>(promoLibraryKey(projectId))) ?? [];
+  const next = existing.filter((item) => item.id !== promoId);
+  await idbSet<StoredPromoClip[]>(promoLibraryKey(projectId), next);
+  let lockedId = (await idbGet<string>(lockedPromoKey(projectId))) ?? null;
+  if (lockedId === promoId) {
+    lockedId = next[0]?.id ?? null;
+    await setLockedPromoClipId(projectId, lockedId);
+  }
+  return { list: next, lockedId };
 }
 
 export async function loadProjectVault(projectId: string): Promise<RestoredProjectVault> {
@@ -254,9 +338,20 @@ export async function loadProjectVault(projectId: string): Promise<RestoredProje
       createdAt: v.createdAt,
     }));
 
+  const rawPromos = (await idbGet<StoredPromoClip[]>(promoLibraryKey(projectId))) ?? [];
+  const promoLibrary: RestoredPromoClip[] = rawPromos
+    .filter((p) => Boolean(p?.videoBlob))
+    .map((p) => ({
+      ...p,
+      videoUrl: URL.createObjectURL(p.videoBlob),
+    }));
+  const lockedPromoId = (await idbGet<string>(lockedPromoKey(projectId))) ?? null;
+
   return {
     panels,
     videoArchive,
+    promoLibrary,
+    lockedPromoId,
     ...(audio?.bgmBlob
       ? { bgmBlob: audio.bgmBlob, bgmUrl: URL.createObjectURL(audio.bgmBlob) }
       : {}),

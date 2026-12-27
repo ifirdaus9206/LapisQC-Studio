@@ -33,7 +33,7 @@ import {
 } from '@/lib/types';
 import { pick, UI_COPY } from '@/lib/i18n';
 import { triggerDownload } from '@/lib/mediaClient';
-import { RestoredArchivedVideo } from '@/lib/mediaVault';
+import { RestoredArchivedVideo, RestoredPromoClip } from '@/lib/mediaVault';
 import { PanelMediaAsset } from './ImageStudioView';
 import { CapCutTimelineEditor } from './CapCutTimelineEditor';
 import { AssetVaultRack } from './AssetVaultRack';
@@ -65,6 +65,11 @@ interface VideoStudioViewProps {
   finalVideoUrl?: string | null;
   finalVideoResolution?: '720p' | '1080p';
   videoArchive?: RestoredArchivedVideo[];
+  promoLibrary?: RestoredPromoClip[];
+  lockedPromoId?: string | null;
+  onSelectAndLockPromo?: (promoId: string) => Promise<void>;
+  onDeletePromoFromLibrary?: (promoId: string) => Promise<void>;
+  onRebuildPromo3FromQc?: () => Promise<void>;
   buildingSyncAll?: boolean;
   onBuildAllSyncMedia?: () => Promise<void>;
   onExportedFinalVideo?: (blob: Blob, resolution: '720p' | '1080p', mimeType: string) => Promise<void>;
@@ -95,6 +100,11 @@ export function VideoStudioView({
   finalVideoUrl,
   finalVideoResolution,
   videoArchive,
+  promoLibrary = [],
+  lockedPromoId = null,
+  onSelectAndLockPromo,
+  onDeletePromoFromLibrary,
+  onRebuildPromo3FromQc,
   buildingSyncAll,
   onBuildAllSyncMedia,
   onExportedFinalVideo,
@@ -292,22 +302,42 @@ export function VideoStudioView({
                 1️⃣ Langkah 1 · Bina Video 1 → 4 Satu Persatu ({renderedCount}/4 Siap)
               </p>
               <p className="text-[11px] text-slate-400">
-                Tekan butang di bawah untuk bina 1 hingga 4. Jika satu klip tak sesuai, tekan Edit atau Jana Balik pada klip itu sahaja.
+                Guna 360p semasa menguji cerita supaya jimat kos — tukar ke 720p bila sudah puas hati.
               </p>
             </div>
-            <button
-              type="button"
-              disabled={!allHaveKeyframes || anyRendering}
-              onClick={onRenderAllVideos}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-4 text-xs font-bold text-white shadow hover:brightness-110 disabled:opacity-50 whitespace-nowrap"
-            >
-              {anyRendering ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Play className="h-4 w-4" />
-              )}
-              <span>Bina Video 1 → 4 Satu Persatu</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 p-1">
+                {(['360p', '720p'] as VideoQualityId[]).map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    onClick={() => void onUpdateProject({ videoQuality: q })}
+                    className={`rounded-md px-2.5 py-1 font-mono text-[11px] font-bold transition-colors ${
+                      project.videoQuality === q
+                        ? q === '360p'
+                          ? 'bg-emerald-500 text-slate-950'
+                          : 'bg-amber-400 text-slate-950'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {q === '360p' ? '360p (Jimat)' : '720p (HD)'}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                disabled={!allHaveKeyframes || anyRendering}
+                onClick={onRenderAllVideos}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-4 text-xs font-bold text-white shadow hover:brightness-110 disabled:opacity-50 whitespace-nowrap"
+              >
+                {anyRendering ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Play className="h-4 w-4" />
+                )}
+                <span>Bina Video 1 → 4 Satu Persatu</span>
+              </button>
+            </div>
           </div>
 
           <div className="mt-3 flex flex-nowrap gap-2.5 overflow-x-auto pb-1.5 snap-x">
@@ -437,6 +467,93 @@ export function VideoStudioView({
               );
             })}
           </div>
+          {/* SIMPANAN VIDEO 3 PROMOSI (PILIH & KUNCI — KEKAL GUNA SELAGI TAK UBAH AUDIT QC) */}
+          {(promoLibrary.length > 0 || onRebuildPromo3FromQc) && (
+            <div className="mt-3 rounded-xl border border-amber-500/35 bg-amber-950/20 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold text-amber-300">
+                    🔒 Simpanan Video 3 Promosi ({promoLibrary.length} Tersimpan)
+                  </p>
+                  <p className="text-[10px] text-amber-200/80">
+                    Video 3 yang dikunci terus digunakan automatik untuk setiap cerita baharu selagi anda tidak ubah gambar di Audit QC.
+                  </p>
+                </div>
+                {onRebuildPromo3FromQc && (
+                  <button
+                    type="button"
+                    disabled={Boolean(renderingPanels[3])}
+                    onClick={() => void onRebuildPromo3FromQc()}
+                    className="inline-flex h-8 items-center gap-1 rounded-lg bg-amber-500 px-3 text-[11px] font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-50 whitespace-nowrap"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>Bina Video 3 Baharu (Dari Audit QC)</span>
+                  </button>
+                )}
+              </div>
+
+              {promoLibrary.length > 0 && (
+                <div className="mt-2.5 flex flex-nowrap gap-2 overflow-x-auto pb-1 snap-x">
+                  {promoLibrary.map((promo, idx) => {
+                    const isLocked = promo.id === lockedPromoId;
+                    return (
+                      <div
+                        key={promo.id}
+                        className={`w-[165px] shrink-0 snap-start rounded-lg border p-2 ${
+                          isLocked
+                            ? 'border-emerald-400 bg-emerald-950/40'
+                            : 'border-slate-700 bg-slate-900/80'
+                        }`}
+                      >
+                        <div className="mb-1 flex items-center justify-between text-[10px]">
+                          <span className="font-bold text-white truncate">
+                            Promo #{promoLibrary.length - idx}
+                          </span>
+                          {isLocked && (
+                            <span className="rounded bg-emerald-500 px-1.5 py-0.5 font-bold text-slate-950">
+                              🔒 Kunci
+                            </span>
+                          )}
+                        </div>
+                        <video
+                          src={promo.videoUrl}
+                          controls
+                          playsInline
+                          className="aspect-[9/16] max-h-[140px] w-full rounded bg-black object-cover"
+                        />
+                        <div className="mt-1.5 flex gap-1">
+                          {onSelectAndLockPromo && (
+                            <button
+                              type="button"
+                              onClick={() => void onSelectAndLockPromo(promo.id)}
+                              className={`flex-1 rounded py-1 text-[10px] font-bold ${
+                                isLocked
+                                  ? 'bg-emerald-600 text-white'
+                                  : 'bg-indigo-600 text-white hover:bg-indigo-500'
+                              }`}
+                            >
+                              {isLocked ? '✓ Dikunci' : 'Pilih & Kunci'}
+                            </button>
+                          )}
+                          {onDeletePromoFromLibrary && (
+                            <button
+                              type="button"
+                              onClick={() => void onDeletePromoFromLibrary(promo.id)}
+                              className="rounded border border-red-800 bg-red-950/70 px-1.5 text-red-300 hover:bg-red-900"
+                              aria-label="Padam video promosi"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* 1 BUTANG BESAR DI BAWAH: SAMBUNG KEEMPAT-EMPAT JADI 1 VIDEO */}
           <div className="mt-3 flex flex-col items-center gap-1.5 border-t border-slate-800 pt-3">
             {renderedCount < 4 && (
