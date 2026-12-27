@@ -568,10 +568,15 @@ export const QC_LAYERS: {
 ];
 
 export const VIRAL_CATEGORIES = [
-  { id: 'cat', labelBm: 'Kucing & Haiwan Bijak', labelEn: 'Clever Cats & Pets' },
-  { id: 'family', labelBm: 'Kejutan Keluarga & Emosi', labelEn: 'Family Surprise & Heartwarming' },
-  { id: 'comedy', labelBm: 'Komedi Harian (12–50)', labelEn: 'Everyday Comedy (12–50)' },
-  { id: 'mystery', labelBm: 'Misteri Ringan & Plot Twist', labelEn: 'Light Mystery & Plot Twist' },
+  { id: 'cat', labelBm: '🐱 Kucing & Haiwan Bijak', labelEn: 'Clever Cats & Pets' },
+  { id: 'horror_ghost', labelBm: '👻 Filem Hantu & Seram Kelakar', labelEn: 'Ghost & Horror-Comedy Film' },
+  { id: 'comedy', labelBm: '😂 Filem Lawak Komedi & Kalut', labelEn: 'Slapstick Comedy & Chaos Film' },
+  { id: 'family', labelBm: '❤️ Drama Keluarga & Emosi', labelEn: 'Family Drama & Heartwarming' },
+  { id: 'mystery', labelBm: '🕵️ Misteri, Detektif & Plot Twist', labelEn: 'Mystery, Detective & Plot Twist' },
+  { id: 'action_thriller', labelBm: '⚡ Aksi Kejar-Mengejar & Suspen', labelEn: 'Action & Suspense Thriller' },
+  { id: 'scifi_fantasy', labelBm: '🚀 Sci-Fi, Kuasa Ajaib & Fantasi', labelEn: 'Sci-Fi & Magical Fantasy' },
+  { id: 'office_chaos', labelBm: '💼 Komedi Pejabat & Bos Kalut', labelEn: 'Office Comedy & Chaos' },
+  { id: 'romance_sweet', labelBm: '🌸 Romantik Ringan & Sweet', labelEn: 'Light Sweet Romance' },
 ] as const;
 
 export function sanitizeId(input: string): string {

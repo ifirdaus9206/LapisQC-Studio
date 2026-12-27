@@ -16,6 +16,7 @@ import {
   Sliders,
   Sparkles,
   Square,
+  Trash2,
 } from 'lucide-react';
 import {
   AspectRatioId,
@@ -57,6 +58,7 @@ interface VideoStudioViewProps {
     updates: Array<{ panelNumber: 1 | 2 | 3 | 4; voiceoverBm: string; voiceoverEn: string }>
   ) => Promise<void>;
   onRenderVideo: (panelNumber: 1 | 2 | 3 | 4) => Promise<boolean | void>;
+  onClearClipVideo?: (panelNumber: 1 | 2 | 3 | 4) => void;
   onRenderAllVideos: () => Promise<void>;
   bgmUrl?: string | null;
   ttsBmUrl?: string | null;
@@ -86,6 +88,7 @@ export function VideoStudioView({
   onUpdatePanelDurations,
   onApplyVoiceoverScripts,
   onRenderVideo,
+  onClearClipVideo,
   onRenderAllVideos,
   bgmUrl,
   ttsBmUrl,
@@ -406,14 +409,28 @@ export function VideoStudioView({
                       Edit
                     </button>
                     {media?.videoUrl && (
-                      <button
-                        type="button"
-                        onClick={() => triggerDownload(media.videoUrl!, `video-${n}.mp4`)}
-                        className="inline-flex h-7 items-center justify-center rounded border border-emerald-700 bg-emerald-950/60 px-1.5 text-emerald-300 hover:bg-emerald-900"
-                        aria-label={`Muat turun Video ${n}`}
-                      >
-                        <Download className="h-3 w-3" />
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => triggerDownload(media.videoUrl!, `video-${n}.mp4`)}
+                          className="inline-flex h-7 items-center justify-center rounded border border-emerald-700 bg-emerald-950/60 px-1.5 text-emerald-300 hover:bg-emerald-900"
+                          aria-label={`Muat turun Video ${n}`}
+                          title="Muat turun MP4"
+                        >
+                          <Download className="h-3 w-3" />
+                        </button>
+                        {onClearClipVideo && (
+                          <button
+                            type="button"
+                            onClick={() => onClearClipVideo(n)}
+                            className="inline-flex h-7 items-center justify-center rounded border border-red-800 bg-red-950/70 px-1.5 text-red-300 hover:bg-red-900"
+                            aria-label={`Padam Video ${n}`}
+                            title="Padam video ini supaya boleh betulkan"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>

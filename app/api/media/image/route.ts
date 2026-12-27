@@ -84,19 +84,19 @@ const STRONG_STYLE_DIRECTIVES: Record<
   photorealistic:
     'RAW CANDID REAL-LIFE DSLR / SMARTPHONE PHOTOGRAPH, natural Malaysian daylight, authentic real-world textures, candid documentary realism, sharp real camera lens look. STRICTLY REAL-LIFE PHOTO — NOT cartoon, NOT 3D animation, NOT illustration.',
   stylized3d:
-    'PIXAR / DISNEY 3D ANIMATED FEATURE FILM RENDER, charming stylized 3D CGI character with big expressive glossy eyes, soft volumetric studio lighting, rich colorful 3D textures, playful animated movie aesthetic. STRICTLY 3D ANIMATED MOVIE STYLE — NOT 2D comic and NOT raw photo.',
+    'ORIGINAL STYLIZED 3D ANIMATED FEATURE FILM RENDER, charming stylized 3D CGI character with big expressive glossy eyes, soft volumetric studio lighting, rich colorful 3D textures, playful animated movie aesthetic. STRICTLY 3D ANIMATED MOVIE STYLE — NOT 2D comic and NOT raw photo.',
   anime:
-    'STUDIO GHIBLI / MAKOTO SHINKAI JAPANESE ANIME FEATURE FILM STILL, hand-painted luminous 2D anime backgrounds, expressive large anime eyes, soft cel-shading, dramatic glowing sky. STRICTLY JAPANESE ANIME ART — NOT 3D CGI and NOT photo.',
+    'ORIGINAL LUMINOUS 2D JAPANESE ANIME FEATURE FILM STILL, hand-painted luminous 2D anime backgrounds, expressive large anime eyes, soft cel-shading, dramatic glowing sky. STRICTLY JAPANESE ANIME ART — NOT 3D CGI and NOT photo.',
   cyberpunk:
     'FUTURISTIC NEON CYBERPUNK SCI-FI SCENE, glowing electric cyan, magenta and purple neon rim lighting, sleek holographic atmosphere, dramatic night city reflections, ultra-modern viral energy.',
   claymation:
-    'HANDCRAFTED MINIATURE CLAYMATION STOP-MOTION FILM STILL (Aardman / Wallace & Gromit style), visible sculpted modeling clay texture, tiny handmade props, cozy miniature studio lights, super cute quirky stop-motion look.',
+    'ORIGINAL HANDCRAFTED MINIATURE CLAYMATION STOP-MOTION FILM STILL, visible sculpted modeling clay texture, tiny handmade props, cozy miniature studio lights, super cute quirky stop-motion look.',
   watercolor:
     'WHIMSICAL HAND-PAINTED WATERCOLOR & GOUACHE STORYBOOK ILLUSTRATION, visible textured watercolor paper, soft warm pastel pigment washes, delicate hand-drawn ink outlines, heartwarming fairy-tale aesthetic.',
   cartoon2d:
-    'VIBRANT MODERN 2D TV CARTOON ANIMATION STILL (classic Disney / Cartoon Network 2D look), bold clean outlines, cheerful bright flat colors, hilarious expressive cartoon face. STRICTLY 2D CARTOON — NOT 3D CGI and NOT photo.',
+    'ORIGINAL VIBRANT MODERN 2D TV CARTOON ANIMATION STILL, bold clean outlines, cheerful bright flat colors, hilarious expressive cartoon face. STRICTLY 2D CARTOON — NOT 3D CGI and NOT photo.',
   pixelart:
-    'RETRO 16-BIT INDIE VIDEO GAME PIXEL ART SCENE, crisp visible pixel grid, charming expressive pixel character, nostalgic vibrant SNES / Stardew Valley pixel aesthetic. STRICTLY PIXEL ART.',
+    'ORIGINAL RETRO 16-BIT INDIE VIDEO GAME PIXEL ART SCENE, crisp visible pixel grid, charming expressive pixel character, nostalgic vibrant retro pixel aesthetic. STRICTLY PIXEL ART.',
 };
 
 export async function POST(req: NextRequest) {

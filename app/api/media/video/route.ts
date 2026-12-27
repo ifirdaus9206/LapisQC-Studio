@@ -4,6 +4,14 @@ import { mediaBetaAi, formatGeminiError } from '@/lib/gemini';
 
 export const maxDuration = 300;
 
+function sanitizeThirdPartyTerms(text: string): string {
+  return text
+    .replace(/\b(pixar|disney|studio ghibli|ghibli|makoto shinkai|aardman|wallace\s*&?\s*gromit|cartoon network|marvel|dc comics|netflix|snes|stardew valley)\b/gi, 'original stylized film')
+    .replace(/\b(tiktok|capcut|instagram|youtube|facebook)\b/gi, 'short-form video')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 const requestSchema = z.object({
   imageBase64: z.string().min(1).max(8_000_000),
   imageMimeType: z.enum(['image/png', 'image/jpeg', 'image/webp']).default('image/png'),
@@ -24,8 +32,10 @@ export async function POST(req: NextRequest) {
     // Clamp native model clip render duration to reliable supported range while pacing for user's target clip length
     const nativeClipSeconds = Math.max(4, Math.min(10, body.durationSeconds));
 
-    const dialogue = body.spokenDialogueBm.trim();
-    const charDesc = body.characterBible.trim();
+    const dialogue = sanitizeThirdPartyTerms(body.spokenDialogueBm);
+    const charDesc = sanitizeThirdPartyTerms(body.characterBible);
+    const cleanMotionPrompt = sanitizeThirdPartyTerms(body.motionPrompt);
+    const cleanPlatform = sanitizeThirdPartyTerms(body.platformLabel);
     const voiceConsistencyLock =
       body.actorType === 'cat'
         ? `LOCKED VOICE IDENTITY (MUST BE IDENTICAL ACROSS ALL 4 CLIPS): Use ONE consistent, cute, warm, friendly Malaysian talking-cat voice (steady mid-high playful pitch, clear Bahasa Malaysia pronunciation — NEVER harsh, NEVER switch to a different voice between clips!).`
@@ -47,32 +57,50 @@ export async function POST(req: NextRequest) {
           : `Smooth commercial smartphone showcase with gentle cinematic zoom highlighting the real app interface cleanly.`
         : actorVoiceRule;
 
-    const interaction = await mediaBetaAi.interactions.create(
-      {
-        model: 'gemini-omni-1.2-flash',
-        input: [
-          {
-            type: 'image',
-            mime_type: body.imageMimeType,
-            data: body.imageBase64,
-          },
-          {
-            type: 'text',
-            text: `${talkingDirective} ${body.motionPrompt}. Keep characters, colors, and style strictly consistent with the reference frame. Dynamic camera movement paced for ${body.platformLabel} (target scene ${body.durationSeconds}s).`,
-          },
-        ],
-        background: false,
-        store: false,
-        stream: false,
-        response_format: {
-          type: 'video',
-          aspect_ratio: body.aspectRatio,
-          duration: `${nativeClipSeconds}s`,
-          resolution: body.resolution,
+    const fullPromptText = `${talkingDirective} ${cleanMotionPrompt}. Keep characters, colors, and style strictly consistent with the reference frame. Dynamic camera movement paced for ${cleanPlatform || 'short-form video'} (target scene ${body.durationSeconds}s).`;
+
+    const buildPayload = (promptText: string) => ({
+      model: 'gemini-omni-1.2-flash',
+      input: [
+        {
+          type: 'image' as const,
+          mime_type: body.imageMimeType,
+          data: body.imageBase64,
         },
+        {
+          type: 'text' as const,
+          text: promptText,
+        },
+      ],
+      background: false,
+      store: false,
+      stream: false,
+      response_format: {
+        type: 'video' as const,
+        aspect_ratio: body.aspectRatio,
+        duration: `${nativeClipSeconds}s`,
+        resolution: body.resolution,
       },
-      { timeout: 300_000 }
-    );
+    });
+
+    let interaction;
+    try {
+      interaction = await mediaBetaAi.interactions.create(buildPayload(fullPromptText), {
+        timeout: 300_000,
+      });
+    } catch (firstErr) {
+      const msg = firstErr instanceof Error ? firstErr.message : String(firstErr);
+      if (/third.?party|blocked|400|safety|prohibited/i.test(msg)) {
+        const safeFallbackPrompt = dialogue
+          ? `Animate the character shown in the image smoothly speaking this exact Bahasa Malaysia line aloud from their mouth with natural lip-sync and gentle camera zoom: "${dialogue}". Keep the same character and art style.`
+          : `Animate the character and scene shown in the image smoothly with natural facial expressions and gentle cinematic camera zoom.`;
+        interaction = await mediaBetaAi.interactions.create(buildPayload(safeFallbackPrompt), {
+          timeout: 300_000,
+        });
+      } else {
+        throw firstErr;
+      }
+    }
 
     const videoPart = interaction.output_video;
     let videoBuffer: Buffer;

@@ -2561,6 +2561,16 @@ export function WorkspaceShell() {
                         onUpdatePanelDurations={handleUpdatePanelDurations}
                         onApplyVoiceoverScripts={handleApplyVoiceoverScripts}
                         onRenderVideo={handleRenderVideo}
+                        onClearClipVideo={(n) => {
+                          setPanelMedia((prev) => {
+                            const curr = prev[n];
+                            if (!curr) return prev;
+                            const { videoUrl: _removed, ...rest } = curr;
+                            void _removed;
+                            return { ...prev, [n]: rest };
+                          });
+                          showToast(`🗑️ Video ${n} dipadam — anda boleh edit & jana semula.`);
+                        }}
                         onRenderAllVideos={handleRenderAllVideos}
                         bgmUrl={vaultBgmUrl}
                         ttsBmUrl={vaultTtsBmUrl}
