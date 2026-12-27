@@ -35,10 +35,10 @@ export async function POST(req: NextRequest) {
 
     const actorDirective =
       body.actorType === 'cat'
-        ? 'MAIN SPEAKER LOCK: A single expressive TALKING CAT (vary fur color such as tuxedo, calico, Siamese, tabby, or white, and vary setting such as paddy field, forest, city balcony, or cafe) speaking directly to camera with surprise emotions. NEVER open with "kau percaya ke tidak kucing boleh bercakap".'
+        ? 'CAST & SPECIES LOCK (TALKING CATS IN ACTION): ALL characters in the story MUST be expressive TALKING CATS actively acting out the exact story situation (e.g., if the story is about Ibu & Ayah rushing with mismatched shoes, show Ibu Kucing & Ayah Kucing themselves scrambling at the shoe rack wearing the wrong shoes — NEVER a lone kitten sitting alone talking ABOUT them!). Vary fur colors and outfits naturally, and NEVER open with "kau percaya ke tidak kucing boleh bercakap".'
         : body.actorType === 'cartoon3d'
-          ? 'MAIN SPEAKER LOCK: A single expressive 3D ANIMATED CHARACTER talking directly to camera in TikTok storytime style. Keep the exact same 3D character from Scene 1 to Scene 4.'
-          : 'MAIN SPEAKER LOCK: A single relatable REAL MALAYSIAN HUMAN speaker talking directly to camera in authentic TikTok UGC storytime style (everyday life, family, work, or relatable twist). STRICTLY ZERO CATS and ZERO ANIMALS anywhere in the story!';
+          ? 'CAST LOCK (3D ANIMATED CHARACTERS IN ACTION): Expressive 3D animated characters actively acting out the exact story action together (e.g. if the story is about Ibu & Ayah or family, show those exact 3D characters in the scene doing the action — NEVER a lone detached narrator talking about them). Keep the exact same cast from Scene 1 to Scene 4.'
+          : 'CAST LOCK (REAL MALAYSIAN HUMANS IN ACTION): Relatable real Malaysian human characters actively acting out the exact story action in authentic TikTok UGC style (e.g. if the story is about Ibu & Ayah rushing with mismatched shoes, show Ibu & Ayah themselves in the scene — NEVER a detached narrator). STRICTLY ZERO CATS and ZERO ANIMALS!';
 
     const cleanApp = body.appName.trim() || 'aplikasi pintar kami';
     const cleanDomain =
