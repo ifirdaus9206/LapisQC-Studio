@@ -120,7 +120,7 @@ export async function POST(req: NextRequest) {
     const composedPrompt =
       body.panelNumber === 3 && liveScreenshotDataUrl
         ? `${strongStyleLead} Clean, sleek commercial studio background scene matching ${styleObj.labelEn} mood for a modern Malaysian mobile app showcase. Soft depth-of-field ambient desk/morning glow lighting with clean open center space. DO NOT draw any phone, DO NOT draw any UI, DO NOT render any text or letters anywhere in the image.`
-        : `${strongStyleLead} ${body.prompt}. Extra style nuance: ${styleObj.promptHint}. Main subject is clearly facing the camera with expressive eyes and mouth ready to speak directly to viewers. Framed cleanly for ${body.aspectRatio} storytelling with negative space at the bottom for subtitles. Do not render messy or garbled words.`;
+        : `${strongStyleLead} ${body.prompt}. Extra style nuance: ${styleObj.promptHint}. Keep the character's face clearly visible while faithfully depicting the exact movie scene action, location, and mood described. Framed cleanly for ${body.aspectRatio} storytelling with negative space at the bottom for subtitles. Do not render messy or garbled words.`;
 
     // Untuk Babak 2 & Babak 4: hantar Imej 1 sebagai gambar rujukan watak rasmi supaya watak, warna & latar 100% bersambung!
     const useCharRef = Boolean(
@@ -138,7 +138,7 @@ export async function POST(req: NextRequest) {
             },
             {
               type: 'text' as const,
-              text: `STRICT CHARACTER & STORY CONTINUITY: Keep ALL the EXACT SAME characters from this Scene 1 reference image (identical faces, fur/hair colors, outfits, proportions, and cast count), identical art medium/style, and matching environment. DO NOT invent a different character, DO NOT switch to a different story, and DO NOT change the visual style. Now illustrate Scene ${body.panelNumber} of the SAME continuous story: ${composedPrompt}`,
+              text: `STRICT MOVIE SCENE CONTINUITY: Keep ALL the EXACT SAME characters from this Scene 1 reference frame (identical faces, hair/fur, outfits), the EXACT SAME location/background, and the EXACT SAME lighting/atmosphere (e.g. if Scene 1 is a dark eerie haunted hallway, keep that exact dark eerie haunted hallway!). DO NOT invent a different location or character. Now illustrate Scene ${body.panelNumber} continuing directly from Scene 1: ${composedPrompt}`,
             },
           ]
         : composedPrompt,

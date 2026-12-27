@@ -52,21 +52,30 @@ export async function POST(req: NextRequest) {
         ? `\nDO NOT REPEAT ANY OF THESE PREVIOUS IDEAS/ANGLES (invent 3 COMPLETELY NEW, fresh, surprising angles — seed ${body.variationSeed || Date.now()}):\n- ${body.excludeTitles.join('\n- ')}\n`
         : `\nFRESHNESS SEED ${body.variationSeed || Date.now()}: Generate 3 distinct, creative, non-generic story ideas.\n`;
 
+    const isHorror = body.category === 'horror_ghost';
+    const genreRule = isHorror
+      ? `GENRE LOCK — REAL MALAYSIAN GHOST HORROR MOVIE (SERAM BETUL!):
+- Scenes 1, 2, and 4 MUST be a GENUINE SCARY GHOST STORY (dark haunted house, eerie kampung road at 2 AM, flickering corridor light, creepy mirror reflection, shadow behind the door, pontianak/pocong/penunggu vibe).
+- DO NOT dilute Scene 1 or Scene 2 into a skincare/morning-routine/app commercial! Keep Scene 1 & 2 100% pure scary ghost movie!`
+      : `GENRE LOCK — PURE MOVIE STORYTELLING (${body.category}):
+- Scenes 1, 2, and 4 MUST be 100% faithful to the "${body.category}" movie genre with real dramatic/comedic/suspenseful plot — DO NOT turn Scene 1 or Scene 2 into a boring app ad!`;
+
     const interaction = await ai.interactions.create({
       model: 'gemini-3.5-flash-lite',
-      input: `You are a viral TikTok story researcher for Malaysia/Southeast Asia & global audiences aged 12 to 50.
-Category: "${body.category}"
+      input: `You are a viral Malaysian short-film & TikTok story director for audiences aged 12 to 50.
+Genre / Category: "${body.category}"
 User custom topic hint (optional): "${body.customTopic || 'None'}"
-App to promote in Scene 3 & Scene 4 CTA: "${cleanApp}" (Domain: "fzhab.online")${briefBlock}
-${actorDirective}${excludeBlock}
+App to promote in Scene 3 mid-roll break & Scene 4 closing CTA: "${cleanApp}" (Domain: "fzhab.online")${briefBlock}
+${actorDirective}
+${genreRule}${excludeBlock}
 
 STRICT REQUIREMENT: Return EXACTLY 3 DIFFERENT ideas in "ideas" array (each with a totally different plot, setting, and hook from the others).
 
-STRICT APP-THEME ALIGNMENT RULE (CRITICAL):
-- Every story MUST revolve around the REAL everyday problem that "${cleanApp}" solves (as described in the LOCKED APP BRIEF NOTE above)! NEVER invent unrelated random stories (e.g. random office horror, stolen cash, or unrelated animals) that have nothing to do with "${cleanApp}"!
-- Scene 1 (Hook) & Scene 2 (Cliffhanger): Relatable real-life struggle/chaos that "${cleanApp}" directly solves (DO NOT name the app yet in Scene 1 & 2, so it feels like an organic viral storytime).
-- Scene 3 (App Promo & Trust Proof): Smooth mid-roll reveal showing "${cleanApp}" solving THAT EXACT PROBLEM with real app screen proof at "${cleanDomain}".
-- Scene 4 (Ending Payoff + Strong Domain CTA): Resolve the exact situation from Scene 2 by the SAME speaker now happy/relieved AND pull viewers directly to visit "${cleanDomain}"!
+4-SCENE MOVIE + MID-ROLL PROMO STRUCTURE (CRITICAL):
+- Scene 1 (Hook): Opening of the ${body.category} movie — gripping, vivid location & characters in action. ZERO mention of the app.
+- Scene 2 (Cliffhanger): Direct continuation of Scene 1 in the EXACT SAME location & characters, escalating to the peak suspense/scare/twist — STOP right at the cliffhanger! ZERO mention of the app.
+- Scene 3 (Mid-Roll App Promo Break): Smooth commercial pause showcasing "${cleanApp}" at "fzhab.online".
+- Scene 4 (Resume Scene 2 Cliffhanger + Closing CTA): Immediately RESUME Scene 2's exact cliffhanger in the EXACT SAME location & characters, deliver the climax/twist payoff, and weave in a quick natural closing shoutout to "${cleanApp}" at "fzhab.online"!
 
 CONTINUITY & FILM-SCENE DIALOGUE RULE (CRITICAL):
 - Scene 1, Scene 2, and Scene 4 MUST be ONE continuous film-like story with the EXACT SAME characters, SAME location, and SAME storyline — NEVER switch to a different story or character!

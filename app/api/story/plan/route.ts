@@ -165,12 +165,18 @@ export async function POST(req: NextRequest) {
         1: `Scene 1 (${slot.timeRange}, ${slot.durationSeconds}s, viral_hook): Pure viral story hook from the selected idea. ZERO mention of the app. CRITICAL VISUAL & ACTION RULE: Show the ACTUAL characters from the story actively doing the exact action in the prompt (e.g., if the story is about Ibu & Ayah rushing in chaos putting on mismatched shoes, imagePrompt MUST show BOTH Ibu & Ayah in the middle of that chaotic shoe-wearing moment — NEVER replace them with a lone child/kitten sitting alone talking ABOUT them!). One of the on-screen characters speaks the dialogue aloud with animated mouth/lip-sync in a warm, calm, friendly Malaysian conversational tone (NEVER harsh, NEVER shouty, NEVER a disembodied background narrator!). Establish a vivid "characterBible" listing the exact cast (e.g. Ibu & Ayah), fur/appearance/outfits, Malaysian location, and lighting matching ${styleMeta.labelEn}.`,
         2: `Scene 2 (${slot.timeRange}, ${slot.durationSeconds}s, viral_cliffhanger): Directly continue Scene 1 with the EXACT same cast from characterBible still in the middle of the exact same chaotic/funny action right before the climax. The on-screen character SPEAKS directly from their mouth with expressive facial reactions and lip-sync (NO background narrator, NO switching to a lone detached kitten). ZERO mention of the app.`,
         3: `Scene 3 (${slot.timeRange}, ${slot.durationSeconds}s, app_promo_trust_proof): Smooth mid-roll break introducing ${body.appName} (${domainDisplay}). Showcase the REAL live app interface clearly inside a smartphone frame with the official logo, highlight trust proof ("${body.qcPassedCount}/${body.qcTotalCount || body.qcPassedCount || 1} QC passed"), and include exactly 3 clear "howToSteps" showing step-by-step how to use the app.`,
-        4: `Scene 4 (${slot.timeRange}, ${slot.durationSeconds}s, viral_ending_cta): STRICT CONTINUITY LOCK — DO NOT SWITCH STORY OR CHARACTERS! Immediately resume Scene 2's exact cliffhanger using the EXACT SAME characters, outfits, and location from Scene 1 & Scene 2 (${body.characterBible || 'characterBible'}). While resolving THAT exact situation happily, the same character shows/uses ${body.appName} to solve the problem and casually invites viewers to ${domainDisplay} (e.g. "Nasib baik ada app ni kat ${domainDisplay}, terus settle!"). MUST include real spoken first-person dialogue + lip-sync. Also generate the complete bilingual "tiktokPack" social post pack tailored specifically for ${platformName}.`,
+        4: `Scene 4 (${slot.timeRange}, ${slot.durationSeconds}s, viral_ending_cta): STRICT CONTINUITY LOCK — DO NOT SWITCH STORY, LOCATION, LIGHTING, OR CHARACTERS! Immediately RESUME Scene 2's exact cliffhanger in the EXACT SAME setting, lighting, and characters from Scene 1 & Scene 2 (${body.characterBible || 'characterBible'}). Deliver the thrilling/funny payoff to Scene 2's exact cliffhanger, and weave in a quick natural closing shoutout to ${body.appName} at ${domainDisplay}. MUST include real spoken first-person dialogue + lip-sync. Also generate the complete bilingual "tiktokPack" social post pack tailored specifically for ${platformName}.`,
       };
 
+      // For Scene 4, only show Scene 1 & Scene 2 in priorContext so Scene 3's promo screen NEVER breaks Scene 4's story/location continuity!
+      const relevantPrior =
+        n === 4
+          ? body.previousPanels.filter((p) => p.panelNumber === 1 || p.panelNumber === 2)
+          : body.previousPanels;
+
       const priorContext =
-        body.previousPanels.length > 0
-          ? body.previousPanels
+        relevantPrior.length > 0
+          ? relevantPrior
               .map(
                 (p) =>
                   `- Scene ${p.panelNumber}: Voiceover="${p.voiceoverEn}" | Visual="${p.imagePrompt}"`
@@ -195,7 +201,7 @@ SCENE DURATION: ${slot.durationSeconds} seconds (${slot.timeRange} of ${totalSec
 STRICT SPOKEN WORD BUDGET: MAXIMUM ${maxWordsForClip} WORDS for voiceoverBm and voiceoverEn! Every sentence MUST end completely within ${slot.durationSeconds} seconds so the AI video NEVER cuts off mid-sentence!
 ${actorLockRule}
 STRICT 1-STORY CONTINUITY LOCK: Scenes 1, 2, and 4 MUST be ONE SINGLE UNBROKEN STORY by the EXACT SAME speaker in the EXACT SAME location — Scene 2 continues directly from Scene 1, and Scene 4 resolves the exact cliffhanger of Scene 2 (NEVER switch to a different story or character!).
-${body.appBriefNote ? `LOCKED APP BRIEF NOTE (STAY 100% ON-THEME WITH THIS APP!):\n${body.appBriefNote}\n` : ''}
+${n === 3 && body.appBriefNote ? `LOCKED APP BRIEF NOTE (FOR SCENE 3 APP PROMO):\n${body.appBriefNote}\n` : ''}
 
 VIRAL STORY IDEA (used in Scenes 1, 2, 4):
 ${body.selectedIdea}
