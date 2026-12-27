@@ -347,16 +347,16 @@ export interface SocialPlatformPreset {
 }
 
 export const SOCIAL_PLATFORMS: SocialPlatformPreset[] = [
-  { id: 'tiktok', labelBm: 'TikTok', labelEn: 'TikTok', defaultRatio: '9:16', recommendedSec: 36 },
-  { id: 'instagram_reels', labelBm: 'Instagram Reels', labelEn: 'Instagram Reels', defaultRatio: '9:16', recommendedSec: 30 },
-  { id: 'youtube_shorts', labelBm: 'YouTube Shorts', labelEn: 'YouTube Shorts', defaultRatio: '9:16', recommendedSec: 45 },
-  { id: 'youtube_landscape', labelBm: 'YouTube (16:9)', labelEn: 'YouTube (16:9)', defaultRatio: '16:9', recommendedSec: 60 },
-  { id: 'facebook_reels', labelBm: 'Facebook Reels', labelEn: 'Facebook Reels', defaultRatio: '9:16', recommendedSec: 36 },
-  { id: 'x', labelBm: 'X / Twitter', labelEn: 'X / Twitter', defaultRatio: '16:9', recommendedSec: 30 },
-  { id: 'linkedin', labelBm: 'LinkedIn Video', labelEn: 'LinkedIn Video', defaultRatio: '16:9', recommendedSec: 45 },
+  { id: 'tiktok', labelBm: 'TikTok', labelEn: 'TikTok', defaultRatio: '9:16', recommendedSec: 24 },
+  { id: 'instagram_reels', labelBm: 'Instagram Reels', labelEn: 'Instagram Reels', defaultRatio: '9:16', recommendedSec: 24 },
+  { id: 'youtube_shorts', labelBm: 'YouTube Shorts', labelEn: 'YouTube Shorts', defaultRatio: '9:16', recommendedSec: 24 },
+  { id: 'youtube_landscape', labelBm: 'YouTube (16:9)', labelEn: 'YouTube (16:9)', defaultRatio: '16:9', recommendedSec: 24 },
+  { id: 'facebook_reels', labelBm: 'Facebook Reels', labelEn: 'Facebook Reels', defaultRatio: '9:16', recommendedSec: 24 },
+  { id: 'x', labelBm: 'X / Twitter', labelEn: 'X / Twitter', defaultRatio: '16:9', recommendedSec: 24 },
+  { id: 'linkedin', labelBm: 'LinkedIn Video', labelEn: 'LinkedIn Video', defaultRatio: '16:9', recommendedSec: 24 },
 ];
 
-export const VIDEO_DURATION_PRESETS = [15, 30, 36, 45, 60, 90, 120] as const;
+export const VIDEO_DURATION_PRESETS = [16, 20, 24, 30, 36, 60] as const;
 
 export function getSocialPlatformLabel(platformId: string | undefined, lang: UiLang): string {
   const raw = typeof platformId === 'string' ? platformId.trim() : 'tiktok';
@@ -376,7 +376,7 @@ export function computePanelSchedule(
   totalSeconds: number,
   customDurations?: [number, number, number, number]
 ): Array<{ panelNumber: 1 | 2 | 3 | 4; durationSeconds: number; startSec: number; endSec: number; timeRange: string }> {
-  const safeTotal = Math.max(8, Math.min(300, Math.round(totalSeconds || 36)));
+  const safeTotal = Math.max(8, Math.min(300, Math.round(totalSeconds || 24)));
   let durations: [number, number, number, number];
 
   if (customDurations) {

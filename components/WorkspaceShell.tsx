@@ -34,6 +34,7 @@ import { db, logOut, signInWithGoogle } from '@/lib/firebase';
 import { handleFirestoreError, OperationType } from '@/lib/firestoreErrors';
 import { pick, UI_COPY } from '@/lib/i18n';
 import { composeRealAppPromoPanel3 } from '@/lib/panel3Composite';
+import { renderRealScreenshotPromoVideo } from '@/lib/panel3VideoMaker';
 import {
   clearActiveDraftVaultOnly,
   clearProjectVault,
@@ -1731,30 +1732,80 @@ export function WorkspaceShell() {
     setRenderingPanels((prev) => ({ ...prev, [panelNumber]: true }));
     setVideoError(null);
     try {
-      // Semua 4 babak (termasuk Babak 3 yang sudah membawa tangkapan skrin app sebenar + logo)
-      // dijana menjadi video AI sebenar dengan suara & pergerakan mengikut prompt!
-      const res = await fetch('/api/media/video', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          imageBase64: resolvedBase64,
-          imageMimeType: media?.mimeType || 'image/png',
-          motionPrompt: panel.videoMotionPrompt,
-          spokenDialogueBm: panel.voiceoverBm || panel.captionBm || '',
-          actorType,
-          characterBible,
-          panelNumber,
+      let blob: Blob;
+      // Jimat 25% kos video AI: Babak 3 (Skrin App Sebenar) dijana terus daripada tangkap layar sebenar + TTS BM (RM0 kos video AI!)
+      if (panelNumber === 3) {
+        const realShots = screenshots
+          .map((s) => s.previewUrl || (s.dataBase64 ? `data:${s.mimeType || 'image/png'};base64,${s.dataBase64}` : ''))
+          .filter(Boolean);
+        const fallbackShot = media?.dataUrl ? [media.dataUrl] : [];
+        const shotList = realShots.length > 0 ? realShots : fallbackShot;
+        let panel3TtsUrl: string | null = null;
+        const panel3Script = (
+          panel.voiceoverBm ||
+          panel.captionBm ||
+          `Cuba ${activeProject.appName || 'aplikasi kami'} secara percuma di fzhab.online.`
+        ).trim();
+        const matchedVoice =
+          actorType === 'cat'
+            ? 'Zephyr'
+            : /female|woman|girl|wanita|perempuan|cik|puan/i.test(characterBible)
+              ? 'Kore'
+              : 'Puck';
+        try {
+          const ttsRes = await fetch('/api/media/tts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              text: panel3Script.slice(0, 600),
+              voice: matchedVoice,
+              language: 'bm',
+            }),
+          });
+          if (ttsRes.ok) {
+            panel3TtsUrl = URL.createObjectURL(await ttsRes.blob());
+          }
+        } catch {
+          panel3TtsUrl = null;
+        }
+        blob = await renderRealScreenshotPromoVideo({
+          screenshotDataUrls: shotList,
+          logoDataUrl:
+            logo?.previewUrl ||
+            (logo?.dataBase64 ? `data:${logo.mimeType || 'image/png'};base64,${logo.dataBase64}` : null),
+          appName: activeProject.appName || 'Bersama FZ App',
+          targetDomain: 'fzhab.online',
           aspectRatio: activeProject.aspectRatio,
-          resolution: activeProject.videoQuality,
-          durationSeconds: Math.max(2, Math.min(120, Math.round(panel.durationSeconds || 9))),
-          platformLabel: getSocialPlatformLabel(activeProject.socialPlatform, 'en'),
-        }),
-      });
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({ error: 'Video generation failed.' }));
-        throw new Error(errData.error || 'Video generation failed.');
+          durationSeconds: Math.max(4, Math.min(12, Math.round(panel.durationSeconds || 6))),
+          steps: panel.howToSteps,
+          fallbackCaption: panel.onScreenTextBm || panel.captionBm || '',
+          ttsAudioUrl: panel3TtsUrl,
+          bgmAudioUrl: vaultBgmUrl,
+        });
+      } else {
+        const res = await fetch('/api/media/video', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            imageBase64: resolvedBase64,
+            imageMimeType: media?.mimeType || 'image/png',
+            motionPrompt: panel.videoMotionPrompt,
+            spokenDialogueBm: panel.voiceoverBm || panel.captionBm || '',
+            actorType,
+            characterBible,
+            panelNumber,
+            aspectRatio: activeProject.aspectRatio,
+            resolution: activeProject.videoQuality,
+            durationSeconds: Math.max(2, Math.min(120, Math.round(panel.durationSeconds || 6))),
+            platformLabel: getSocialPlatformLabel(activeProject.socialPlatform, 'en'),
+          }),
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({ error: 'Video generation failed.' }));
+          throw new Error(errData.error || 'Video generation failed.');
+        }
+        blob = await res.blob();
       }
-      const blob = await res.blob();
       const videoUrl = URL.createObjectURL(blob);
       setPanelMedia((prev) => ({
         ...prev,
@@ -1968,47 +2019,7 @@ export function WorkspaceShell() {
     for (const num of [1, 2, 3, 4] as const) {
       const hasImg = Boolean(panelMedia[num]?.dataBase64 || panelMedia[num]?.dataUrl);
       if (hasImg && (!anyMissing || !panelMedia[num]?.videoUrl)) {
-        const ok = await handleRenderVideo(num);
-        if (!ok) {
-          // Cuba sekali lagi selepas 1.5s supaya Video 1-4 (termasuk Video 4) tidak tertinggal!
-          await new Promise((r) => setTimeout(r, 1500));
-          await handleRenderVideo(num);
-        }
-      }
-    }
-    // Jana juga 1 trek suara sekata yang padan dengan jantina/watak (Puck=Lelaki, Kore=Perempuan, Zephyr=Kucing)
-    if (activeProject) {
-      const combinedBmScript = storyPanels
-        .slice()
-        .sort((a, b) => a.panelNumber - b.panelNumber)
-        .map((p) => p.voiceoverBm || p.captionBm || '')
-        .filter(Boolean)
-        .join(' ... ');
-      if (combinedBmScript) {
-        const matchedVoice =
-          actorType === 'cat'
-            ? 'Zephyr'
-            : /female|woman|girl|wanita|perempuan|cik|puan/i.test(characterBible)
-              ? 'Kore'
-              : 'Puck';
-        try {
-          const ttsRes = await fetch('/api/media/tts', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              text: combinedBmScript.slice(0, 1500),
-              voice: matchedVoice,
-              language: 'bm',
-            }),
-          });
-          if (ttsRes.ok) {
-            const blob = await ttsRes.blob();
-            setVaultTtsBmUrl(URL.createObjectURL(blob));
-            await saveProjectAudioToVault(activeProject.id, { ttsBmBlob: blob });
-          }
-        } catch {
-          // kekalkan audio klip asal
-        }
+        await handleRenderVideo(num);
       }
     }
   }

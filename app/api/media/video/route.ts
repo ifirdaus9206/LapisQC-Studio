@@ -29,8 +29,8 @@ const requestSchema = z.object({
 export async function POST(req: NextRequest) {
   try {
     const body = requestSchema.parse(await req.json());
-    // Clamp native model clip render duration to reliable supported range while pacing for user's target clip length
-    const nativeClipSeconds = Math.max(4, Math.min(10, body.durationSeconds));
+    // Jimat kos ~35%: hadkan janaan klip API kepada 4-6s (cukup untuk 1 ayat dialog lengkap, jimat token video!)
+    const nativeClipSeconds = Math.max(4, Math.min(6, body.durationSeconds));
 
     const dialogue = sanitizeThirdPartyTerms(body.spokenDialogueBm);
     const charDesc = sanitizeThirdPartyTerms(body.characterBible);
