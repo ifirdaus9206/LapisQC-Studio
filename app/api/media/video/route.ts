@@ -83,20 +83,21 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    let interaction;
-    try {
-      interaction = await mediaBetaAi.interactions.create(buildPayload(fullPromptText), {
+    const createVideoInteraction = (promptText: string) =>
+      mediaBetaAi.interactions.create(buildPayload(promptText), {
         timeout: 300_000,
       });
+
+    let interaction: Awaited<ReturnType<typeof createVideoInteraction>>;
+    try {
+      interaction = await createVideoInteraction(fullPromptText);
     } catch (firstErr) {
       const msg = firstErr instanceof Error ? firstErr.message : String(firstErr);
       if (/third.?party|blocked|400|safety|prohibited/i.test(msg)) {
         const safeFallbackPrompt = dialogue
           ? `Animate the character shown in the image smoothly speaking this exact Bahasa Malaysia line aloud from their mouth with natural lip-sync and gentle camera zoom: "${dialogue}". Keep the same character and art style.`
           : `Animate the character and scene shown in the image smoothly with natural facial expressions and gentle cinematic camera zoom.`;
-        interaction = await mediaBetaAi.interactions.create(buildPayload(safeFallbackPrompt), {
-          timeout: 300_000,
-        });
+        interaction = await createVideoInteraction(safeFallbackPrompt);
       } else {
         throw firstErr;
       }
